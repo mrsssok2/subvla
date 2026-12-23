@@ -63,5 +63,8 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 ## Status
 - 2026-12-23: research and plan written. User decisions: `docs/plan.md`, section 8.
 - 2026-12-23: **A1 done:** `docs/heldout_briefs/exam_v1.md` and the format checker. Exam cases not written yet.
-- Next: A0 (skeleton), then A2 (safety layer).
+- 2026-12-23: **A0 and A2 done:** flags, lock script copy, incident log, message types (`subvla_core/messages.py`), safety layer
+  (`subvla_core/safety.py`, limits in `config/safety.yaml`). Tested offline and in a toy simulation only, NOT in Gazebo.
+- Open question to the user: after a STOP, does the robot stay put when a diver swims at it? Now: yes, STOP wins.
+- Next: A3 (Level 5 danger checker).
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.

@@ -1,0 +1,3 @@
+# Feature flags (CLAUDE.md rule 2). Every flag is OFF by default. Format: `name: false  # what it does / what off means`.
+# Default-on needs a passed held-out test AND the user's decision ("ON BY DEFAULT: ..."), plus an entry in tests/test_flags.py.
+# The safety layer has NO flag on purpose: it can never be switched off.

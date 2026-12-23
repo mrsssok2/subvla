@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-23: **approved by the user; block A1 (exam briefs) delivered.** Research and sources: `docs/research.md`.
+Status 2026-12-23: **approved by the user; blocks A0, A1 and A2 done.** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
@@ -23,8 +23,10 @@ All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any 
 - STOP always wins, from any state, over every other command.
 - Depth limit and tether length limit.
 - At least 2 m between a diver and any part of the ROV or arm.
-- Valve torque limit, taken from the arm's datasheet (not looked up yet).
+- Valve torque limit of the arm.
 - Unsure means hold and ask: target not found, two possible targets, map and sonar disagree, stale sensor data, or no safe plan.
+- Diver positions come from the simulator, as if each diver wore a tracking beacon. The robot does not have to spot divers itself.
+- The arm's wrist limit is 0.6 N·m (maker's page). Simulated valves must turn with less than that, except the `stuck` ones.
 - First STOP: hold position. Second STOP: thrusters off. Only the user can end a STOP.
 
 ## 3. Build order

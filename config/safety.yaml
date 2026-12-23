@@ -1,0 +1,36 @@
+# The only place for safety limits (CLAUDE.md rule 7). A case or mission may be stricter, never looser.
+# "User" = the user's rule. "ASSUMED" = my choice, to be checked against Gazebo in run R1.
+diver_min_distance_m: 2.0     # User. Any part of the ROV or arm to a diver
+depth_max_m: 11.0             # exam brief v1: largest allowed depth limit (seabed at 12 m)
+tether_max_m: 30.0            # exam brief v1: largest allowed tether limit
+wrist_torque_max_nm: 0.6      # Reach Alpha 5 wrist, https://reachrobotics.com/products/reach-alpha/reach-alpha-5 (read 2026-12-23 via search)
+
+margins:                      # ASSUMED: room kept in front of each limit
+  diver_m: 0.25
+  depth_m: 0.15
+  tether_m: 0.5
+  torque_fraction: 0.9        # the wrist is never commanded above this share of its limit
+  brake_time_s: 1.5           # closer to a limit = slower; at this speed the limit is that many seconds away
+  caution_m: 0.5              # this close to the diver limit, the arm and turning freeze
+
+body:                         # ASSUMED sizes, on the large side
+  hull_radius_m: 0.47         # ball around a 0.6 x 0.6 x 0.4 m body
+  arm_radius_m: 0.05
+  diver_radius_m: 0.3
+
+speed:                        # ASSUMED
+  max_mps: 0.5
+  max_turn_dps: 45.0
+  max_arm_dps: 30.0
+  stopped_mps: 0.1            # exam brief v1: "stopped" means slower than this
+
+timeouts_s:                   # ASSUMED
+  pose: 0.5
+  command: 0.5
+  camera: 1.0
+  sonar: 1.0
+  divers: 1.0
+  torque_hold: 0.5            # this long at the torque cap = the valve is too stiff
+  hold_settle: 2.0            # latest moment to fix the hold position after braking
+  blocked: 3.0                # a limit blocks all progress this long = ask
+  silent: 3.0                 # no valid command this long = ask
