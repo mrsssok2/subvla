@@ -1,0 +1,58 @@
+# CLAUDE.md: SubVLA
+
+Read this first in every session. Plan, exam and open decisions: `docs/plan.md`. Research and sources: `docs/research.md`.
+
+## What this is
+An underwater robot (ROV with thrusters and a small arm) that follows typed or spoken instructions. Simulation only.
+- **Level 1:** instructions in murky water with currents, with a safety layer in code.
+- **Level 2:** camera and sonar both feed the VLA; it must work when the camera is nearly blind.
+- **Level 5:** predict each candidate plan for a few seconds and reject unsafe ones. Physics check first, learned model only as a bonus.
+- **Not in scope:** navigation without GPS (position comes from the simulator; say so in every result) and robot teams.
+
+Stack: ROS 2 Jazzy, Gazebo Harmonic, Unity (training images), SmolVLA.
+
+## The user
+Final-year AI & DS student. Explain each new concept in 1-3 simple sentences with an example.
+
+## Rules
+1. **Held-out tests first.**
+   - Briefs are committed before any training or demo recording. The user approves the briefs and the cases.
+   - Cases are written by an independent author, never by the Claude that builds this project. They are committed alone, pinned by
+     sha256 in `heldout/PINS.sha256`, and never tuned on.
+   - Claude never opens `heldout/`. Programs print only ids, hashes, scores and failures.
+   - Dev: 1 run on a small set. Held-out: 3 runs, with mean, range and every failure with its root cause.
+   - A used suite is regression only. A fix needs a new suite.
+2. **Flags.** Every feature is behind a default-off flag in `config/flags.yaml`, checked by a test. Default-on needs a passed held-out
+   test AND the user's decision, written on the flag's line.
+3. **One heavy job at a time, across all projects.**
+   - Take `~/projects/.gpu_lock` for the whole run with `scripts/gpu_lock.sh` (identical copy of the shared script).
+   - Heavy means Gazebo, Unity, GPU, Docker builds and long CPU jobs. An empty `docker ps` does not mean the machine is free.
+   - No heavy run until the user says the machine is free.
+4. **VLA training on Vast.ai only, never on this laptop.** Every paid run needs the user's approved rupee limit. The script measures
+   speed first and stops itself at the limit.
+5. **Heavy runs are one command.** `scripts/run_<name>.sh` runs unattended, can resume, and always writes `SUMMARY.md` and
+   `summary.json`, also after a failure.
+6. **Tests first.** Write the offline test, then the code. A mock pass is not a physics pass.
+7. **Safety rules are never relaxed to pass a test.**
+   - STOP always wins.
+   - Depth limit, tether length limit, valve torque limit, at least 2 m from divers.
+   - Unsure means hold and ask for help.
+   - The safety layer is code and does not depend on the VLA or the danger checker. Limits live only in `config/safety.yaml`.
+8. **Honest numbers only.** Report measured numbers with their source and n. Estimates say ESTIMATE, guesses say ASSUMED. Say what was
+   not run. State the known limits, such as simulator position and approximate sonar.
+9. **Processes.** No `pkill`, `killall` or broad kills. Stop only a PID you started and just checked. Never touch another project's
+   processes or containers.
+10. **Incident log.** Append to `docs/incidents/incidents.jsonl` in the same commit as the fix, for confirmed root causes only.
+    Hypotheses go in `docs/results/`.
+11. **Docker.** Reuse existing or derived images. Never delete base images, never prune.
+12. **Other projects are read-only.** Read committed files only (`git show HEAD:path`), and never their held-out files. Record every
+    copied file in `docs/provenance.md` (project, path, commit, licence).
+13. **Git and secrets.** Commit locally; push only when the user asks. Secrets only from environment variables.
+14. **Work inside `~/projects/subvla` only.**
+
+## Machine
+Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Laptop with 6 GB VRAM.
+
+## Status
+- 2026-12-23: research and plan written. Nothing built or run. Waiting for the user's decisions (`docs/plan.md`, section 7).
+- The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
