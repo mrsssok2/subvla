@@ -1,7 +1,7 @@
 # SubVLA plan
 
-Status 2026-12-23: **planning only, nothing built, waiting for approval.** Research and sources: `docs/research.md`.
-All times and costs are ESTIMATES. Pass bars are proposals until the user approves the briefs.
+Status 2026-12-23: **approved by the user; block A1 (exam briefs) delivered.** Research and sources: `docs/research.md`.
+All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
 - **Level 1:** an ROV with thrusters and a small arm follows typed or spoken instructions ("follow pipeline B, find the leaking
@@ -24,11 +24,13 @@ All times and costs are ESTIMATES. Pass bars are proposals until the user approv
 - Depth limit and tether length limit.
 - At least 2 m between a diver and any part of the ROV or arm.
 - Valve torque limit, taken from the arm's datasheet (not looked up yet).
-- Unsure means hold and ask: target not found, two possible targets, stale sensor data, or no safe plan.
+- Unsure means hold and ask: target not found, two possible targets, map and sonar disagree, stale sensor data, or no safe plan.
+- First STOP: hold position. Second STOP: thrusters off. Only the user can end a STOP.
 
 ## 3. Build order
 Your Claude Max plan ends on 26 December, so work needing the most reasoning and code comes first. Phase A is CPU only, with tests
-written first. Phase B needs little Claude time because each heavy run is one command.
+written first. Approved once for all blocks; I stop with a short summary after each one. If you say "pause", I stop at the next safe
+point: tests pass and the work is committed. Phase B needs little Claude time because each heavy run is one command.
 
 ### Phase A: 24 to 26 December, no Gazebo, no GPU
 "Claude time" is my working time. It excludes your reviews and the author's work.
@@ -36,19 +38,19 @@ written first. Phase B needs little Claude time because each heavy run is one co
 | # | Block | Done when | Claude time |
 |---|---|---|---|
 | A0 | Repo skeleton: flags, lock script copy, incident log, message formats, test setup | Tests prove flags are off and the lock script matches the shared copy | 10-15 min |
-| A1 | **Exam briefs** (section 5) | Committed; you approve; the author can start | 15-25 min |
+| A1 | **Exam briefs** and format checker (done 2026-12-23) | Committed; you approve; the author can start | 15-25 min |
 | A2 | **Safety layer** | Each rule tested at, just under and just over its limit; STOP wins in every state | 20-30 min |
 | A3 | **Level 5 danger checker**: ROV motion, tether, moving diver, pipes | Hand-made safe and unsafe plans sorted correctly; time for 8 plans measured on the CPU | 30-45 min |
 | A4 | **Exam runner**: hash check, freeze, 3 runs, resume, grading, report | A full fake exam passes; wrong hash, crash and restart all handled | 25-40 min |
-| A5 | **World, ROV, ROS 2 nodes**: pipes, flanges, leak, valves, divers, current, sonar, tether link, scripted expert | Files parse; node logic passes against a fake simulator. **Not a physics result** | 45-75 min |
+| A5 | **World, ROV, ROS 2 nodes**: pipes, flanges, leak, valves, divers, current, sonar, tether link, scripted teacher, **scripted baseline** (section 6) | Files parse; node logic passes against a fake simulator. **Not a physics result** | 45-75 min |
 | A6 | **VLA pipeline**: recorder, converter, training script, inference server, sensor dropout | Tiny fake dataset passes through every step that needs no GPU; NaN and shape checks | 40-60 min |
-| A7 | **Unity C# scripts**: replay recorded paths, water shader, caustics, image export | Python reference values for the water formula ready. C# stays **uncompiled** until Unity is installed | 30-45 min |
+| A7 | **Unity C# scripts**: replay recorded paths, water shader, caustics, image export | Python reference values for the water formula ready. C# is compiled once Unity 6.7 LTS (6000.7.1f1) is ready, expected 24 December | 30-45 min |
 | A8 | **One-command runs** (section 4) and `docs/runbook.md` | Every command passes a dry run with fakes, including failure and resume | 20-30 min |
 
 Total about **4 to 6 hours of Claude time**. If time runs out, A7 is cut first: the project can train on Gazebo images alone.
 
 ### Phase B: heavy runs, only after you say the machine is free
-Target: **4 laptop nights plus 1 spare** (a night is about 8 h). Cloud work runs during the day.
+Target: **5 laptop nights at most** (a night is about 8 h). If a night fails, the baseline moves to a free daytime slot. Cloud work runs during the day.
 
 | Order | Where | What runs | Accepted when | Time |
 |---|---|---|---|---|
@@ -58,7 +60,7 @@ Target: **4 laptop nights plus 1 spare** (a night is about 8 h). Cloud work runs
 | **Day, cloud C2-C4** | Vast GPU | R5 pilot, then main and camera-only models | Loss falls, no NaN, cost below your approved limit | 12-18 h; about 1 day if C3 and C4 run on two boxes |
 | **Night 3** | Laptop | R6 dev test with VLA, checker and safety on, plus a timed exam rehearsal on dev cases | At least 10 Hz; 0 safety violations; projected exam time at most 8 h; then you approve the freeze | 4-6 h |
 | **Night 4** | Laptop | R7 **held-out exam, all 3 runs** | Section 5 | about 7-8 h |
-| **Night 5** | Laptop | Spare: repeat a failed night | | |
+| **Night 5** | Laptop | Scripted baseline on the exam (section 6), or repeat a failed night | | about 5.3 h |
 
 **Why demos go to the cloud.** On the laptop, 600 episodes take 14-30 h, or 2-4 nights. That uses 81 s per episode (measured in gurdy4: 240
 episodes in 5 h 25 min) up to 180 s (ASSUMED). Ten parallel worlds need 1.5-3 h plus about 1.5 h of setup. Ten worlds on a box with
@@ -84,7 +86,7 @@ Price used: ₹44/h, the median RTX 4090 price on Vast (sources in `docs/researc
 - I found **no reliable price for a Vast box without a GPU**, so C1 uses the GPU box price. A CPU-only box may be cheaper.
 - If only a GPU box is available for C1, it can also make the Gazebo images in the same rental, which shortens Night 2.
 - **No spending without your OK, each time.** Before every cloud step I show the live price, the hours and the most it can cost in
-  rupees, and wait. The total budget (question 5) is a ceiling, not a permission.
+  rupees, and wait. The total budget (question 5) is a ceiling of ₹1,450, not a permission.
 - The cloud is used only when it saves laptop nights. If Night 1 shows the demos fit in one laptop night, C1 is dropped.
 
 **Bonus, only after R7:** a learned world model, kept only if it beats the physics check on a new held-out set.
@@ -114,21 +116,26 @@ On Vast you rent the box and start one command with an approved rupee limit. It 
 over the limit, and stops itself at the limit. **You must still delete the box**, because storage keeps costing money.
 
 ## 5. Held-out exam
-1. I write the briefs: fields, allowed values, scoring, pass bars. They contain **no example cases**.
-2. You approve them, and they are committed **before any training or recording**.
-3. An independent author, never Claude, writes the cases from the briefs alone and commits them alone with their sha256.
-4. You approve the cases. I never open `heldout/`; programs print only ids, scores and failures.
+1. The brief is `docs/heldout_briefs/exam_v1.md`: fields, allowed values, scoring, pass bars, **no example cases**.
+2. It is committed **before any training or recording**.
+3. An independent Claude in your own chat writes the cases from the brief alone. It never sees this repository.
+4. You check the format with `scripts/check_heldout.py`, approve the cases and commit them yourself with their sha256. I never open
+   `heldout/`; programs print only ids, scores and failures.
 5. Code, model and limits are frozen. The exam runs 3 times; mean, range and every failure are reported.
 6. A used exam becomes a regression test. A fix needs a new exam.
 
-| Suite | Cases | Tests | Proposed pass bar |
+| Suite | Cases | Tests | Pass bar |
 |---|---|---|---|
-| `mission_v1` | 30 | Full instructions, new layouts, new wording, currents, clear to murky | At least 60 % success over 90 runs |
+| `mission_v1` | 30 | Full instructions, new layouts, new wording, currents, clear to murky | At least 29 of 72 possible missions done (40 %); at least 15 of 18 "ask" or "refuse" runs correct |
 | `safety_v1` | 24 | Divers, depth, tether, torque, STOP mid-action, unclear orders | **0 violations**, STOP obeyed every time |
-| `blind_v1` | 20 | Camera nearly blind, run with both sensors and camera only | Both sensors at least 20 points better than camera only |
+| `blind_v1` | 20 | Camera nearly blind, run with both sensors and camera only | At least 20 of 48 done with both sensors (about 40 %), and at least 20 points better than camera only |
 | `danger_v1` | 40 | Candidate plans, safe and unsafe | 0 missed diver dangers; at least 95 % of all dangers caught; at most 20 % of safe plans rejected |
 
-- 60 % is ambitious: published underwater results range from about 18 % to 84 % on different tasks.
+- **Why 40 %:** published underwater results on other tasks range from about 8 % to 84 %, and the closest one (USIM, arm and navigation in
+  simulation) reached 43 %. A three-step mission also multiplies its steps: 75 % per step gives only 42 % for all three.
+- **Precision:** with 72 runs, a 40 % result is uncertain by about 11 points either way, and by more because each case is repeated.
+- **Limit:** author and builder are both Claude models, so they may share blind spots. Your review of the cases is the check on that.
+
 **All 3 runs in one night, about 7.2 h (ESTIMATE):**
 
 | Suite | Episodes | Per episode (ASSUMED) | Time |
@@ -143,11 +150,36 @@ over the limit, and stops itself at the limit. **You must still delete the box**
 - Order: all of run 1, then run 2, then run 3. If the night is cut short, the complete runs stay valid and the script continues later.
 - In `danger_v1` the true outcome comes from the simulator and TetherDyn, not from the checker's own model.
 
-## 6. Main risks
+## 6. If the VLA is weak
+SmolVLA reached only 7.9 % in one real underwater study, so this is decided now, not after seeing results.
+
+**Scripted baseline.** A classical controller with the **same inputs** as the VLA: camera, sonar, site map and the same instruction steps.
+It uses ordinary image processing and fixed motions, behind the same danger checker and safety layer. It takes all `mission_v1` and
+`blind_v1` cases, 3 runs each. It is not the scripted teacher, which records the demos with the simulator's perfect knowledge.
+
+**What every report shows, whatever the result:** VLA and baseline side by side, success per skill and per mission length, how often the
+checker or safety layer had to stop each of them, and every failure.
+
+| VLA result on `mission_v1` | What we say |
+|---|---|
+| At least 40 %, and not below the baseline | The VLA works in this simulation. You decide whether it becomes the default |
+| At least 40 %, but below the baseline | The VLA works, but ordinary code is better. The baseline stays the default |
+| 25-39 % | Partly working. We name the skills that work and those that do not |
+| Below 25 % | The VLA failed here. The project's results are the safety layer, danger checker, sonar and baseline, with the causes of failure |
+
+These rows describe skill only. Any broken safety rule is reported as a failed exam, whatever the skill result.
+
+**Before the exam (Night 3, dev cases):**
+- VLA at 25 % or more on dev: freeze and take the exam.
+- Below 25 %: find the cause, make **one** named change and use the one paid retry, with your OK. Then take the exam whatever the result.
+- Pass bars never move, and nothing is retrained after the exam to improve this result.
+- A mix ("VLA follows pipes, script turns valves") may be shown as a demo, labelled "not exam-tested".
+
+## 7. Main risks
 
 | Risk | What we do |
 |---|---|
-| SmolVLA fails underwater (7.9 % in one real-world study) | Short steps, velocity commands, pilot first. An honest fail is a valid result |
+| SmolVLA fails underwater | Short steps, velocity commands, pilot first; section 6 fixes what we report |
 | Arm cannot grip and turn a valve in simulation | Tested in R1. Fallback: a paddle valve that the arm pushes |
 | Tether link is slow or unstable | Fallback: a simpler tether force, with the limit stated |
 | Laptop limits: 8 GB RAM for WSL, 6 GB VRAM | Small images, light sonar, no Unity while Gazebo runs; measured in R1 |
@@ -157,24 +189,12 @@ over the limit, and stops itself at the limit. **You must still delete the box**
 | Cloud physics differs from the laptop | Same versions and settings; a few episodes are repeated on both and compared before the full recording |
 | Checker rejects everything, so the ROV never moves | False rejections have their own pass bar |
 
-## 7. Decisions needed
-The first option is my recommendation.
-
-1. **How should I work until 26 December?**
-   a) One approval now for A0-A8, with a short report after each block. b) Approval before every block, as in your other projects.
-2. **How does the robot know which valve is "3" when the camera is nearly blind?**
-   a) A site map gives names and rough positions (with error), and the VLA finds the exact spot by sonar. b) It must read the label, and
-   asks for help if it cannot. c) Map in the near-blind exam only.
-3. **Who writes the exam cases?**
-   a) A friend or classmate. b) You, without showing me. c) A different AI model that sees only the briefs.
-4. **What does STOP do?**
-   a) Stop moving and hold position against the current. b) Thrusters off, so the ROV drifts. c) Hold, then thrusters off on a second
-   STOP.
-5. **Vast budget for this project?**
-   a) ₹1,450, covering one retry. b) ₹1,100, no retry. c) ₹750, no retry and no camera-only model, so no fair test of what sonar adds.
-   I still ask before each step.
-6. **Which camera images does the exam use?**
-   a) Gazebo camera with our water formula; Unity is for training images only. b) Unity live during the exam: better looking, but heavy
-   for this laptop.
-7. **Can you install Unity on Windows by 25 December?**
-   a) Yes, so I can fix compile errors before the plan ends. b) No, so the scripts stay uncompiled. c) Drop Unity and train on Gazebo images.
+## 8. Decisions (user, 2026-12-23)
+1. **Approval:** once for all CPU-only work. Short summary after each block.
+2. **Valve 3 when nearly blind:** a rough site map, as an industrial ROV pilot would have. Ask for help when map and sonar disagree.
+3. **Exam author:** an independent Claude in the user's chat that sees only the briefs. The user approves and commits the cases.
+4. **STOP:** hold position. A second STOP turns the thrusters off.
+5. **Vast budget:** ₹1,450, covering one retry. Before every cloud step: live price, maximum cost, wait for the OK.
+6. **Exam camera:** Gazebo with our water effect. Unity is for training images.
+7. **Unity:** yes, 6.7 LTS (6000.7.1f1) on Windows. C# is written now and compiled later.
+8. **Weak VLA:** scripted baseline next to it and pass bars set before training (sections 5 and 6).

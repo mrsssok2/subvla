@@ -1,6 +1,6 @@
 # CLAUDE.md: SubVLA
 
-Read this first in every session. Plan, exam and open decisions: `docs/plan.md`. Research and sources: `docs/research.md`.
+Read this first in every session. Plan, exam and user decisions: `docs/plan.md`. Research and sources: `docs/research.md`.
 
 ## What this is
 An underwater robot (ROV with thrusters and a small arm) that follows typed or spoken instructions. Simulation only.
@@ -16,9 +16,9 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
 
 ## Rules
 1. **Held-out tests first.**
-   - Briefs are committed before any training or demo recording. The user approves the briefs and the cases.
-   - Cases are written by an independent author, never by the Claude that builds this project. They are committed alone, pinned by
-     sha256 in `heldout/PINS.sha256`, and never tuned on.
+   - Briefs (`docs/heldout_briefs/`) are committed before any training or demo recording. Pass bars never move afterwards.
+   - Cases are written by an independent Claude in the user's chat that sees only the brief. The user approves and commits them alone,
+     pinned by sha256 in `heldout/PINS.sha256`. They are never tuned on.
    - Claude never opens `heldout/`. Programs print only ids, hashes, scores and failures.
    - Dev: 1 run on a small set. Held-out: 3 runs, with mean, range and every failure with its root cause.
    - A used suite is regression only. A fix needs a new suite.
@@ -28,18 +28,19 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
    - Take `~/projects/.gpu_lock` for the whole run with `scripts/gpu_lock.sh` (identical copy of the shared script).
    - Heavy means Gazebo, Unity, GPU, Docker builds and long CPU jobs. An empty `docker ps` does not mean the machine is free.
    - No heavy run until the user says the machine is free.
-4. **VLA training on Vast.ai only, never on this laptop.** Every paid run needs the user's approved rupee limit. The script measures
-   speed first and stops itself at the limit.
+4. **VLA training on Vast.ai only, never on this laptop.** Total budget ₹1,450. Before every cloud step, show the live price
+   and the maximum cost and wait for the user's OK. The script measures speed first and stops itself at the limit.
 5. **Heavy runs are one command.** `scripts/run_<name>.sh` runs unattended, can resume, and always writes `SUMMARY.md` and
    `summary.json`, also after a failure.
 6. **Tests first.** Write the offline test, then the code. A mock pass is not a physics pass.
 7. **Safety rules are never relaxed to pass a test.**
-   - STOP always wins.
+   - STOP always wins: hold position. A second STOP turns the thrusters off.
    - Depth limit, tether length limit, valve torque limit, at least 2 m from divers.
-   - Unsure means hold and ask for help.
+   - Unsure means hold and ask for help, also when the site map and the sonar disagree.
    - The safety layer is code and does not depend on the VLA or the danger checker. Limits live only in `config/safety.yaml`.
 8. **Honest numbers only.** Report measured numbers with their source and n. Estimates say ESTIMATE, guesses say ASSUMED. Say what was
-   not run. State the known limits, such as simulator position and approximate sonar.
+   not run. State the known limits, such as simulator position and approximate sonar. The VLA is always reported next to
+   the scripted baseline (`docs/plan.md`, section 6).
 9. **Processes.** No `pkill`, `killall` or broad kills. Stop only a PID you started and just checked. Never touch another project's
    processes or containers.
 10. **Incident log.** Append to `docs/incidents/incidents.jsonl` in the same commit as the fix, for confirmed root causes only.
@@ -49,10 +50,18 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
     copied file in `docs/provenance.md` (project, path, commit, licence).
 13. **Git and secrets.** Commit locally; push only when the user asks. Secrets only from environment variables.
 14. **Work inside `~/projects/subvla` only.**
+15. **Pace.** All CPU-only blocks (A0-A8) are approved. Stop with a short summary after each block. If the user says "pause", stop at the
+    next safe point: tests pass and the work is committed. No Gazebo, GPU, Docker build or Vast spending until the user says so.
+
+## Commands
+- Tests: `.venv/bin/python -m pytest -q`
+- Exam format check (the user runs it; prints only rule and case id): `.venv/bin/python scripts/check_heldout.py heldout/<suite>.yaml`
 
 ## Machine
 Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Laptop with 6 GB VRAM.
 
 ## Status
-- 2026-12-23: research and plan written. Nothing built or run. Waiting for the user's decisions (`docs/plan.md`, section 7).
+- 2026-12-23: research and plan written. User decisions: `docs/plan.md`, section 8.
+- 2026-12-23: **A1 done:** `docs/heldout_briefs/exam_v1.md` and the format checker. Exam cases not written yet.
+- Next: A0 (skeleton), then A2 (safety layer).
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
