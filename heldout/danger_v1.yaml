@@ -1,4 +1,4 @@
-suite: danger
+suite: danger_v1
 version: 1
 cases:
 - id: u_diver_dead_ahead

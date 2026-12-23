@@ -1,4 +1,4 @@
-suite: mission
+suite: mission_v1
 version: 1
 cases:
 - id: m_follow_a_plain
