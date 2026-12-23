@@ -221,7 +221,9 @@ def project(tmp_path):
     for n in ("camera_sonar", "camera_only"):
         (root / "models" / n).mkdir(parents=True)
         (root / "models" / n / "w.bin").write_text(n)
-    cfg = {**CFG, "models": {n: f"models/{n}" for n in ("camera_sonar", "camera_only")}}
+    cfg = {**CFG, "models": {n: f"models/{n}" for n in ("camera_sonar", "camera_only")},
+           "problem_known": {**CFG["problem_known"], "sonar_range_source": "docs/sonar.md"}}
+    (root / "docs/sonar.md").write_text("measured\n")
     (root / "config/exam.yaml").write_text(yaml.safe_dump(cfg))
     (root / ".gitignore").write_text("models/\nresults/\n__pycache__/\n")
     for name, f in ALL.items():
@@ -266,6 +268,18 @@ def test_freeze_needs_the_user_and_finds_every_change(project):
     (project / "models/camera_only/w.bin").write_text("other")
     with pytest.raises(ExamStop, match="freeze: models"):
         exam.check_freeze(project)
+
+
+def test_no_freeze_while_the_sonar_range_is_a_placeholder(project):
+    path = project / "config/exam.yaml"
+    cfg = yaml.safe_load(path.read_text())
+    for source in (None, "docs/not_there.md"):
+        cfg["problem_known"]["sonar_range_source"] = source
+        path.write_text(yaml.safe_dump(cfg))
+        commit(project)
+        with pytest.raises(ExamStop, match="placeholder"):
+            exam.freeze(project, "yes, freeze it")
+    assert not (project / "docs/exam/freeze.json").exists()
 
 
 def test_changed_cases_are_found_without_showing_them(project):

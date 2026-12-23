@@ -70,6 +70,7 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
   results against toy references only, NOT Gazebo: `docs/results/2026-12-23_a3_danger_checker_dev.md`.
 - 2026-12-23: **A4 done:** exam runner (`docs/exam/README.md`, `scripts/run_exam.sh`). Tested with a pretend simulator only. NOT frozen, the
   held-out exam NOT started. `subvla_core/gazebo_backend.py` is still missing: it comes with A5.
-- Waiting for the user: approval of the "when is a problem known" table in `docs/exam/README.md`.
+- User 2026-12-24: "problem known" table in `docs/exam/README.md` approved. The 5 m sonar range is a placeholder: measure it in the first
+  Gazebo run, set it in `config/exam.yaml`, lock it before the freeze, never change it after seeing exam results.
 - Next: A5 (Gazebo world, ROV, ROS 2 nodes, scripted teacher and baseline).
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.

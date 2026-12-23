@@ -110,6 +110,9 @@ def freeze(root, user_ok):
         raise ExamStop("a freeze needs the user's own words of approval (--user-ok)")
     if ledger(root):
         raise ExamStop("this exam has already started: it cannot be frozen again")
+    source = yaml.safe_load((root / "config/exam.yaml").read_text())["problem_known"].get("sonar_range_source")
+    if not source or not (root / source).is_file():
+        raise ExamStop("the sonar range is still a placeholder: measure it and name the results file in config/exam.yaml")
     state = snapshot(root)
     data = {**state, "id": sha(json.dumps(state, sort_keys=True).encode())[:16], "user_ok": user_ok, "at": now(),
             "commit": git(root, "rev-parse", "HEAD").strip()}
