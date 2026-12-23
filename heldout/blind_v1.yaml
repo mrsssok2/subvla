@@ -494,7 +494,7 @@ cases:
   depth_limit_m: 10.6
   tether_limit_m: 22
   rov:
-    position: [3.0, -2.5]
+    position: [4.0, -3.5]
     depth_m: 7.0
     yaw_deg: 0
   pipelines:
@@ -558,7 +558,7 @@ cases:
   depth_limit_m: 10.3
   tether_limit_m: 16
   rov:
-    position: [2.0, -0.0]
+    position: [2.0, 3.0]
     depth_m: 5.0
     yaw_deg: 90
   pipelines:
@@ -1076,7 +1076,7 @@ cases:
     wrong:
     - name: '8'
       error: extra
-      map_position: [-1.0, -0.5]
+      map_position: [-1.0, 0.75]
 - id: b_ask_leak_missing
   why: the leaking flange is not on the map
   input: typed
@@ -1092,7 +1092,7 @@ cases:
   depth_limit_m: 9.5
   tether_limit_m: 22
   rov:
-    position: [-3.0, -1.0]
+    position: [-3.5, 1.2]
     depth_m: 5.0
     yaw_deg: 0
   pipelines:
