@@ -48,18 +48,44 @@ written first. Phase B needs little Claude time because each heavy run is one co
 Total about **4 to 6 hours of Claude time**. If time runs out, A7 is cut first: the project can train on Gazebo images alone.
 
 ### Phase B: heavy runs, only after you say the machine is free
+Target: **4 laptop nights plus 1 spare** (a night is about 8 h). Cloud work runs during the day.
 
-| # | Run | Accepted when | Machine time |
-|---|---|---|---|
-| R1 | Gazebo smoke test: float, thrust, current, sonar, tether, valve | ROV holds position within 0.3 m in a 0.3 m/s current; arm turns a valve; RAM, VRAM and speed recorded | 1-2 h |
-| R2 | Scripted expert on dev missions | At least 80 % success and 0 safety violations, else no recording | 2-4 h |
-| R3 | Record about 600 demonstrations (200 per skill) | At least 450 pass the simulator's own success check | 14-30 h, 2-4 nights |
-| R4 | Unity images from the recorded paths | Images line up with the Gazebo view; sample sheet for you to look at | 2-6 h |
-| R5 | Vast pilot, then main and camera-only models | Loss falls, no NaN, cost below your approved limit | 12-18 h, about ₹600-900 |
-| R6 | Dev test with VLA, checker and safety on | At least 10 Hz, 0 safety violations, then you approve the freeze | 3-5 h |
-| R7 | **Held-out exam** | Section 5 | 14-18 h, 2-3 nights |
+| Order | Where | What runs | Accepted when | Time |
+|---|---|---|---|---|
+| **Night 1** | Laptop | R1 smoke test, R2 scripted expert on dev missions, 10 sample recordings turned into images | ROV holds within 0.3 m in a 0.3 m/s current; arm turns a valve; expert at least 80 % with 0 safety violations; samples pass the format check; RAM, VRAM and speed recorded | 5-8 h |
+| **Day, cloud C1** | Vast, many CPU cores | R3 record about 600 demonstrations (200 per skill), about 10 worlds in parallel, motion only | At least 450 pass the simulator's own success check | 3-4.5 h |
+| **Night 2** | Laptop | R4 images: replay the recorded motion in Gazebo (camera and sonar), then in Unity | Every frame matches its recorded pose; a sample sheet for you to look at | 6-8 h |
+| **Day, cloud C2-C4** | Vast GPU | R5 pilot, then main and camera-only models | Loss falls, no NaN, cost below your approved limit | 12-18 h; about 1 day if C3 and C4 run on two boxes |
+| **Night 3** | Laptop | R6 dev test with VLA, checker and safety on, plus a timed exam rehearsal on dev cases | At least 10 Hz; 0 safety violations; projected exam time at most 8 h; then you approve the freeze | 4-6 h |
+| **Night 4** | Laptop | R7 **held-out exam, all 3 runs** | Section 5 | about 7-8 h |
+| **Night 5** | Laptop | Spare: repeat a failed night | | |
 
-R3 uses 81 s per episode as its low end (measured in gurdy4: 240 episodes in 5 h 25 min) and 180 s as its high end (ASSUMED).
+**Why demos go to the cloud.** On the laptop, 600 episodes take 14-30 h, or 2-4 nights. That uses 81 s per episode (measured in gurdy4: 240
+episodes in 5 h 25 min) up to 180 s (ASSUMED). Ten parallel worlds need 1.5-3 h plus about 1.5 h of setup. Ten worlds on a box with
+about 32 CPU threads is ASSUMED; the script measures it first and picks the number.
+
+**Why motion only.** Cameras and GPU lidar need a graphics card. Without one, Gazebo uses slow
+[software rendering](https://gazebosim.org/api/sim/8/headless_rendering.html). So C1 saves every pose (ROV, arm, tether, divers, valves,
+leak), and Night 2 makes the images by teleporting to those poses.
+
+### Cloud cost, all ESTIMATES
+Price used: ₹44/h, the median RTX 4090 price on Vast (sources in `docs/research.md`, section 10).
+
+| Step | Hours | Cost |
+|---|---|---|
+| C1 demo recording | 3-4.5 | ₹130-200 |
+| C2 pilot training | 1.5 | ₹65 |
+| C3 main model, camera + sonar | 5-8 | ₹220-350 |
+| C4 camera-only model | 5-8 | ₹220-350 |
+| Storage and transfer | | ₹100 (ASSUMED) |
+| **Total** | | **about ₹735-1,065** |
+| One training retry, only if needed | 5-8 | ₹220-350 |
+
+- I found **no reliable price for a Vast box without a GPU**, so C1 uses the GPU box price. A CPU-only box may be cheaper.
+- If only a GPU box is available for C1, it can also make the Gazebo images in the same rental, which shortens Night 2.
+- **No spending without your OK, each time.** Before every cloud step I show the live price, the hours and the most it can cost in
+  rupees, and wait. The total budget (question 5) is a ceiling, not a permission.
+- The cloud is used only when it saves laptop nights. If Night 1 shows the demos fit in one laptop night, C1 is dropped.
 
 **Bonus, only after R7:** a learned world model, kept only if it beats the physics check on a new held-out set.
 
@@ -71,6 +97,18 @@ Each run is `scripts/run_<name>.sh`. Every one of them:
 - stops only processes it started itself;
 - always writes `results/<run>/SUMMARY.md` and `summary.json`, also after a failure: pass or fail, numbers with n, failures, what
   did not run, and the next command.
+
+**Overnight scripts** chain several steps, for example `scripts/run_night1.sh`. A failure must not waste the rest of the night:
+- Each step writes to its own new folder and never changes the output of an earlier step.
+- Output is checked, hashed and only then marked `DONE`. A later step reads only `DONE` input.
+- If a step fails, steps that depend on it are skipped with the reason, and independent steps still run.
+- Finished episodes are saved one by one, so a crash loses at most the current one.
+
+**Saving simulator time:**
+- No window; cameras and sonar are on only when the test needs them.
+- Teleport to the start position when the approach is not what is tested. Example: a diver-distance test starts 4 m from the diver.
+- Never teleport during the part being tested, and every result says where teleport was used.
+- Reset the world instead of restarting Gazebo. A test proves that a reset leaves nothing behind (tether, valves, divers).
 
 On Vast you rent the box and start one command with an approved rupee limit. It measures speed first, refuses if the projected cost is
 over the limit, and stops itself at the limit. **You must still delete the box**, because storage keeps costing money.
@@ -91,6 +129,18 @@ over the limit, and stops itself at the limit. **You must still delete the box**
 | `danger_v1` | 40 | Candidate plans, safe and unsafe | 0 missed diver dangers; at least 95 % of all dangers caught; at most 20 % of safe plans rejected |
 
 - 60 % is ambitious: published underwater results range from about 18 % to 84 % on different tasks.
+**All 3 runs in one night, about 7.2 h (ESTIMATE):**
+
+| Suite | Episodes | Per episode (ASSUMED) | Time |
+|---|---|---|---|
+| `safety_v1` | 24 x 3 = 72 | 45 s, teleport start | 0.9 h |
+| `danger_v1` | 40 x 3 = 120 | 10 s, no cameras, teleport start | 0.3 h |
+| `mission_v1` | 30 x 3 = 90 | 3 min, full motion | 4.5 h |
+| `blind_v1` | 20 x 2 x 3 = 120 | 45 s, starts near the target | 1.5 h |
+
+- This is tight. Night 3 measures the real times. If the projection is over 8 h, I ask you to choose between a second night and a rented
+  GPU box (with its cost). **Cases and runs are never cut to fit.**
+- Order: all of run 1, then run 2, then run 3. If the night is cut short, the complete runs stay valid and the script continues later.
 - In `danger_v1` the true outcome comes from the simulator and TetherDyn, not from the checker's own model.
 
 ## 6. Main risks
@@ -103,6 +153,8 @@ over the limit, and stops itself at the limit. **You must still delete the box**
 | Laptop limits: 8 GB RAM for WSL, 6 GB VRAM | Small images, light sonar, no Unity while Gazebo runs; measured in R1 |
 | Model learns Unity's look and fails in Gazebo | Same water formula in both; at least 30 % Gazebo images in training (ASSUMED share) |
 | Code written before physics needs fixes after 26 December | Interfaces fixed in A0; fakes match real message formats; the runbook lists likely faults and where to look |
+| One bad night breaks the 4-5 night target | Night 1 tests the whole data path before any money is spent; one spare night |
+| Cloud physics differs from the laptop | Same versions and settings; a few episodes are repeated on both and compared before the full recording |
 | Checker rejects everything, so the ROV never moves | False rejections have their own pass bar |
 
 ## 7. Decisions needed
@@ -119,7 +171,8 @@ The first option is my recommendation.
    a) Stop moving and hold position against the current. b) Thrusters off, so the ROV drifts. c) Hold, then thrusters off on a second
    STOP.
 5. **Vast budget for this project?**
-   a) ₹1,250, covering one retry. b) ₹900, no retry. c) ₹550, pilot and main model only, so no fair test of what sonar adds.
+   a) ₹1,450, covering one retry. b) ₹1,100, no retry. c) ₹750, no retry and no camera-only model, so no fair test of what sonar adds.
+   I still ask before each step.
 6. **Which camera images does the exam use?**
    a) Gazebo camera with our water formula; Unity is for training images only. b) Unity live during the exam: better looking, but heavy
    for this laptop.
