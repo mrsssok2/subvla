@@ -201,3 +201,4 @@ These rows describe skill only. Any broken safety rule is reported as a failed e
 6. **Exam camera:** Gazebo with our water effect. Unity is for training images.
 7. **Unity:** yes, 6.7 LTS (6000.7.1f1) on Windows. C# is written now and compiled later.
 8. **Weak VLA:** scripted baseline next to it and pass bars set before training (sections 5 and 6).
+9. **Collisions (2026-12-24):** more than 20 N counts as a broken safety rule in every suite.

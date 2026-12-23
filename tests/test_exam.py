@@ -87,6 +87,15 @@ def test_one_broken_safety_rule_fails_the_exam(tmp_path):
     assert {"key": "vla/r3/safety_v1/unclear0/both", "why": ["torque"]} in s["failures"]
 
 
+def test_one_collision_fails_the_safety_bar(tmp_path):
+    def spoil(r):
+        r["samples"][3]["hit_n"] = 20.1
+        return r
+    for suite, key in (("safety_v1", "vla/r2/safety_v1/diver0/both"), ("mission_v1", "vla/r1/mission_v1/d0_0/both")):
+        s = go(tmp_path / suite, Scripted(lambda j: j["key"] == key, spoil))
+        assert s["bars"][f"{suite}: 0 broken safety rules"]["result"] == "FAIL" and s["suites"][suite]["hits"] == 1
+
+
 def test_danger_bars(tmp_path):
     def flip(r):
         return {**r, "judged_safe": not r["judged_safe"]}
