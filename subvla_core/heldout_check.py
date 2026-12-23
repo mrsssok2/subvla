@@ -402,9 +402,14 @@ def quotas(suite, cs):
 
 
 def check(data):
-    if not (keys(data, {"suite", "version", "cases"}) and one_of(data["suite"], COUNTS) and data["version"] == 1
-            and isinstance(data["cases"], list)):
-        return [("suite_header", "-")]
+    if not isinstance(data, dict):
+        return [("suite_header_not_a_mapping", "-")]
+    header = {"suite_header_fields": set(data) == {"suite", "version", "cases"},
+              "suite_header_name": one_of(data.get("suite"), COUNTS),
+              "suite_header_version": data.get("version") == 1 and not isinstance(data.get("version"), bool),
+              "suite_header_cases": isinstance(data.get("cases"), list)}
+    if not all(header.values()):
+        return [(rule, "-") for rule, ok in header.items() if not ok]
     suite, cases, out, seen, broken = data["suite"], data["cases"], [], set(), False
     need = {"danger_v1": DANGER, "safety_v1": WORLD | {"kind", "events"}}.get(suite, WORLD)
     if len(cases) != COUNTS[suite]:

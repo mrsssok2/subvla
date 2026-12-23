@@ -20,7 +20,10 @@ finding a leaking flange and closing a valve, in murky water with currents. You 
 5. Every case has a unique `id` (lower-case letters, digits, `_`) and a one-line `why`: what it tests.
 6. Never tell the developer (another Claude) anything about your cases. Give them only to the user.
 7. If the brief is unclear, ask the user about the brief, without describing your case.
-8. Deliver four YAML files. Each one starts with `suite: <name>`, `version: 1`, then `cases:` with a list.
+8. Deliver four YAML files. Each has exactly three fields at the top level, and nothing else (no title, no notes):
+   - `suite:` the file name without `.yaml`: `suite: mission_v1`, `suite: safety_v1`, `suite: blind_v1` or `suite: danger_v1`;
+   - `version: 1`, a plain number without quotes;
+   - `cases:`, followed by the list of cases.
 9. The user may send back messages from a format checker: a rule name and a case id. Fix that case and deliver the file again.
 
 ## 2. The world

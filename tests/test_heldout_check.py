@@ -121,8 +121,10 @@ def test_quotas_and_header():
     assert ("quota_diver", "-") in check(d)
     d["cases"].pop()
     assert ("case_count", "-") in check(d)
-    assert check({"suite": "nope"}) == [("suite_header", "-")]
-    assert check([1]) == [("suite_header", "-")]
+    assert check([1]) == [("suite_header_not_a_mapping", "-")]
+    good = ALL["danger_v1"]()
+    for change, rule in (({"suite": "danger"}, "name"), ({"version": "1"}, "version"), ({"cases": {}}, "cases"), ({"title": "x"}, "fields")):
+        assert check({**good, **change}) == [("suite_header_" + rule, "-")]
 
 
 @pytest.mark.parametrize("name", ALL)
