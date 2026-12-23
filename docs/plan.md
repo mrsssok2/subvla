@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-23: **approved by the user; blocks A0 to A3 done.** Research and sources: `docs/research.md`.
+Status 2026-12-23: **approved by the user; blocks A0 to A4 done.** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope

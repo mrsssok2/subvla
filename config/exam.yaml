@@ -1,0 +1,11 @@
+# Settings of the held-out exam. Part of the freeze: after the freeze any change here stops the exam.
+runs: 3
+suite_order: [safety_v1, danger_v1, mission_v1, blind_v1]     # inside each run; all of run 1 comes before run 2
+time_limit_s: {mission_v1: 180, safety_v1: 90, blind_v1: 90}  # exam brief v1, simulated time
+tries_per_episode: 3            # only when the SIMULATION fails (no usable record), never because the robot did badly
+min_free_disk_gb: 5             # ASSUMED
+min_free_ram_gb: 2              # ASSUMED, to be checked in run R1
+flags: [danger_checker]         # features switched on for the exam. Completed before the freeze
+models:                         # files that are hashed in the freeze. Paths are filled in after training
+  camera_sonar: null
+  camera_only: null

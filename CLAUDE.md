@@ -54,7 +54,7 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
     next safe point: tests pass and the work is committed. No Gazebo, GPU, Docker build or Vast spending until the user says so.
 
 ## Commands
-- Tests: `.venv/bin/python -m pytest -q`
+- Tests: `scripts/test.sh` (all files in parallel, about 20 s), or `.venv/bin/python -m pytest -q tests/test_X.py`
 - Exam format check (the user runs it; prints only rule and case id): `.venv/bin/python scripts/check_heldout.py heldout/<suite>.yaml`
 
 ## Machine
@@ -62,11 +62,13 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 
 ## Status
 - 2026-12-23: research and plan written. User decisions: `docs/plan.md`, section 8.
-- 2026-12-23: **A1 done:** `docs/heldout_briefs/exam_v1.md` and the format checker. The exam cases are in `heldout/` (committed by the user, a2c4660); a format fix by the author is pending.
+- 2026-12-23: **A1 done:** `docs/heldout_briefs/exam_v1.md` and the format checker. The exam cases are in `heldout/` (committed by the user, final version e085b04).
 - 2026-12-23: **A0 and A2 done:** flags, lock script copy, incident log, message types (`subvla_core/messages.py`), safety layer
   (`subvla_core/safety.py`, limits in `config/safety.yaml`). Tested offline and in a toy simulation only, NOT in Gazebo.
 - User 2026-12-23: after a STOP the robot stays put, even if a diver swims at it. The diver keeps clear.
 - 2026-12-23: **A3 done:** danger checker (`subvla_core/danger.py`, settings in `config/checker.yaml`, flag `danger_checker`, off). Dev
   results against toy references only, NOT Gazebo: `docs/results/2026-12-23_a3_danger_checker_dev.md`.
-- Next: A4 (exam runner).
+- 2026-12-23: **A4 done:** exam runner (`docs/exam/README.md`, `scripts/run_exam.sh`). Tested with a pretend simulator only. NOT frozen, the
+  held-out exam NOT started. `subvla_core/gazebo_backend.py` is still missing: it comes with A5.
+- Next: A5 (Gazebo world, ROV, ROS 2 nodes, scripted teacher and baseline).
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
