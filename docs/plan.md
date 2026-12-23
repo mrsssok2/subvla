@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-23: **approved by the user; blocks A0, A1 and A2 done.** Research and sources: `docs/research.md`.
+Status 2026-12-23: **approved by the user; blocks A0 to A3 done.** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
@@ -15,7 +15,8 @@ All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any 
 1. **Instruction:** speech becomes text; code splits it into short steps and checks that each target exists.
 2. **VLA (SmolVLA, about 10 Hz):** sees the front camera, arm camera, sonar image, robot state and the current step. It proposes several
    short plans: velocities plus arm motion.
-3. **Danger checker (Level 5):** simulates each plan for 3-5 s and rejects unsafe ones. None left: hold position and ask.
+3. **Danger checker (Level 5):** simulates each plan for 3-5 s and rejects unsafe ones. It runs once per new set of plans, not at every
+   10 Hz tick (about 0.2 s for 8 plans). None left: hold position and ask.
 4. **Safety layer:** last check on every command. It does not depend on the VLA or on the checker.
 5. **Controller:** turns velocities into thruster forces and holds against the current.
 

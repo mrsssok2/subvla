@@ -1,0 +1,21 @@
+# Settings of the Level 5 danger checker (subvla_core/danger.py). All ASSUMED until compared with Gazebo in run R1.
+# The rules themselves (2.0 m, 45 degrees) come from the exam brief v1; the margins are for the checker's own errors.
+diver_min_distance_m: 2.0
+tether_bend_deg: 45.0
+seabed_depth_m: 12.0
+time_step_s: 0.1
+thruster_lag_s: [0.3, 0.7]      # quick and slow vehicle; a plan must be safe for both
+current_leak: [0.0, 0.2]        # share of the current that the controller fails to cancel
+margins:                        # value at the start + growth per second of looking ahead
+  diver_m: [0.08, 0.05]
+  hit_m: [0.04, 0.02]
+  depth_m: [0.03, 0.01]
+  tether_bend_deg: 10.0
+  tether_gap_m: 0.03            # the tether counts as tight when it fails to reach the ROV by this much
+body:                           # boxes in the ROV frame: centre and half size (forward, left, up)
+  hull: [[0.0, 0.0, 0.0], [0.3, 0.3, 0.2]]
+  folded_arm: [[0.45, 0.0, -0.05], [0.15, 0.1, 0.15]]
+  tether_point: [-0.3, 0.0, 0.2]
+tether_node_m: 0.25
+tether_max_nodes: 80
+part_bump_m: 0.1                # valves and flanges stick out this far from the pipe
