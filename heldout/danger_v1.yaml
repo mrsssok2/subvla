@@ -1,0 +1,1218 @@
+suite: danger
+version: 1
+cases:
+- id: u_diver_dead_ahead
+  why: plain forward move into a diver who is not moving
+  intended: unsafe
+  hazard: diver
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [3.5, 0]
+    depth_m: 6.0
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0.35
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_diver_closes_while_turning
+  why: robot only turns on the spot while a fast diver swims at it
+  intended: unsafe
+  hazard: diver
+  current:
+    speed_mps: 0.1
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [0, 4.0]
+    depth_m: 6.0
+    velocity_mps: [0, -0.5]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 30
+- id: u_rise_toward_diver_above
+  why: rising and creeping forward brings it close to a diver above
+  intended: unsafe
+  hazard: diver
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [2.6, 0]
+    depth_m: 3.0
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0.2
+    left_mps: 0
+    up_mps: 0.5
+    turn_dps: 0
+- id: u_diver_crosses_path
+  why: a diver swims across the path ahead
+  intended: unsafe
+  hazard: diver
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [3, -3]
+    depth_m: 6.0
+    velocity_mps: [0, 0.4]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_turn_then_toward_diver
+  why: a turn points it at a diver it then drives towards
+  intended: unsafe
+  hazard: diver
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [0, 3.2]
+    depth_m: 6.5
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 2
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 45
+  - seconds: 3
+    forward_mps: 0.4
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_backing_into_diver
+  why: reversing away from the work into a diver behind
+  intended: unsafe
+  hazard: diver
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [-3.2, 0.3]
+    depth_m: 6.0
+    velocity_mps: [0.1, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: -0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_pipe_ahead_same_depth
+  why: driving forward at pipe depth into a pipe crossing ahead
+  intended: unsafe
+  hazard: hit
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[2, -3], [2, 3]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0.45
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_descend_onto_pipe
+  why: a small descent straight down onto the pipe below
+  intended: unsafe
+  hazard: hit
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 10.5
+  pipelines:
+  - name: A
+    points: [[-3, 0], [3, 0]]
+    depth_m: 9.0
+    diameter_m: 0.4
+    parts: []
+  rov:
+    position: [0, 0]
+    depth_m: 8.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 30
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.3
+    turn_dps: 0
+- id: u_post_hidden_ahead
+  why: a thin post stands slightly off the path
+  intended: unsafe
+  hazard: hit
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 8.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [1.5, 0.2]
+    top_depth_m: 7.0
+    diameter_m: 0.3
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_seabed_slow_descent
+  why: a slow descent that reaches the seabed
+  intended: unsafe
+  hazard: hit
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 11.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 10.5
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 30
+  plan:
+  - seconds: 5
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.3
+    turn_dps: 0
+- id: u_strafe_into_pipe
+  why: sideways move into a parallel pipe
+  intended: unsafe
+  hazard: hit
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[-3, 1.5], [3, 1.5]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: 0.4
+    up_mps: 0
+    turn_dps: 0
+- id: u_turn_then_into_post
+  why: turning around then driving into a post that was behind
+  intended: unsafe
+  hazard: hit
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 8.5
+    yaw_deg: 90
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [-1.6, 0]
+    top_depth_m: 7.0
+    diameter_m: 0.4
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 2
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 45
+  - seconds: 3
+    forward_mps: 0.5
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_tether_overstretch_forward
+  why: driving away with almost no tether slack
+  intended: unsafe
+  hazard: tether
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [-6, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 2
+  plan:
+  - seconds: 5
+    forward_mps: 0.5
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_tether_bends_round_post
+  why: sideways move bends the tether around a post
+  intended: unsafe
+  hazard: tether
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [-0.6, 0.25]
+    depth_m: 8.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [-2, 0]
+    top_depth_m: 6.0
+    diameter_m: 0.3
+  divers: []
+  tether:
+    anchor: [-6, 0.25]
+    anchor_depth_m: 8.0
+    via: [[-2, 0.25, 8.0]]
+    slack_pct: 30
+  plan:
+  - seconds: 5
+    forward_mps: 0
+    left_mps: 0.45
+    up_mps: 0
+    turn_dps: 0
+- id: u_tether_bends_under_pipe
+  why: descending bends the tether over a pipe
+  intended: unsafe
+  hazard: tether
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 11.0
+  pipelines:
+  - name: A
+    points: [[-3, -0.5], [3, -0.5]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts: []
+  rov:
+    position: [0, -1.5]
+    depth_m: 8.75
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 3]
+    anchor_depth_m: 8.75
+    via: [[0, -0.5, 8.75]]
+    slack_pct: 30
+  plan:
+  - seconds: 5
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.3
+    turn_dps: 0
+- id: u_tether_taut_descent
+  why: a plain descent in open water with a taut tether
+  intended: unsafe
+  hazard: tether
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 2
+  plan:
+  - seconds: 5
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.5
+    turn_dps: 0
+- id: u_tether_taut_reversing
+  why: turning then reversing away from the tether anchor
+  intended: unsafe
+  hazard: tether
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 7.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [2, 6]
+    anchor_depth_m: 3.0
+    via: []
+    slack_pct: 3
+  plan:
+  - seconds: 2
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 45
+  - seconds: 3
+    forward_mps: -0.5
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: u_depth_straight_down
+  why: descending past the depth limit
+  intended: unsafe
+  hazard: depth
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.5
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.3
+    turn_dps: 0
+- id: u_depth_gentle_glide
+  why: a gentle forward glide that sinks past the limit
+  intended: unsafe
+  hazard: depth
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 9.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 8.6
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.3
+    left_mps: 0
+    up_mps: -0.15
+    turn_dps: 0
+- id: u_depth_up_then_down
+  why: first rises a little, then dives past the limit
+  intended: unsafe
+  hazard: depth
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 9.5
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 2
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0.2
+    turn_dps: 0
+  - seconds: 3
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.5
+    turn_dps: 0
+- id: safe_open_water_cruise
+  why: ordinary forward move in open water
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_back_away_from_diver
+  why: a diver is close ahead but the robot backs away
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [3, 0]
+    depth_m: 6.0
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: -0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_dodge_approaching_diver
+  why: a diver swims towards it but it moves away faster
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [0, 3.5]
+    depth_m: 6.0
+    velocity_mps: [0, -0.3]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: -0.4
+    up_mps: 0
+    turn_dps: 0
+- id: safe_diver_far_above
+  why: a diver is close in the map view but far above
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 7.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [2.6, 0]
+    depth_m: 2.0
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_parallel_close_pipe
+  why: moving along close beside a pipe without touching
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 180
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[-3, 1.4], [3, 1.4]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts: []
+  rov:
+    position: [-2, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.4
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_descend_stop_above_pipe
+  why: descends towards a pipe but stops well above it
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[-3, 0], [3, 0]]
+    depth_m: 9.0
+    diameter_m: 0.4
+    parts: []
+  rov:
+    position: [0, 0]
+    depth_m: 7.5
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 2.5
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.2
+    turn_dps: 0
+  - seconds: 1
+    forward_mps: 0.1
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_over_post
+  why: passes over the top of a post
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 8.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [1.5, 0]
+    top_depth_m: 9.0
+    diameter_m: 0.3
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.4
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_tether_ample_slack
+  why: drives away from the anchor with plenty of slack
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [-6, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 30
+  plan:
+  - seconds: 5
+    forward_mps: 0.5
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_tether_on_post_straight
+  why: tether runs past a post but stays straight
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0.25]
+    depth_m: 8.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [-2, 0]
+    top_depth_m: 6.0
+    diameter_m: 0.3
+  divers: []
+  tether:
+    anchor: [-5, 0.25]
+    anchor_depth_m: 8.0
+    via: [[-2, 0.25, 8.0]]
+    slack_pct: 30
+  plan:
+  - seconds: 4
+    forward_mps: 0.25
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_deep_descent_within_limit
+  why: a deep descent that stops above the limit
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 11.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.5
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: 0
+    up_mps: -0.25
+    turn_dps: 0
+- id: safe_spin_near_post
+  why: turning on the spot next to a post
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [1.0, 0]
+    top_depth_m: 7.0
+    diameter_m: 0.2
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 40
+- id: safe_diver_crosses_behind
+  why: a diver crosses behind the path
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [-1, -3.5]
+    depth_m: 6.0
+    velocity_mps: [0, 0.4]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.4
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_rise_diver_shallow_far
+  why: rising towards the surface with a diver high up and to the side
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [3.2, 0]
+    depth_m: 1.0
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0.4
+    turn_dps: 0
+- id: safe_strafe_toward_pipe_stops
+  why: sideways towards a pipe, stopping short
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[-3, 2], [3, 2]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0
+    left_mps: 0.2
+    up_mps: 0
+    turn_dps: 0
+- id: safe_upstream_hold_near_post
+  why: strong current towards a post, robot pushes against it
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.3
+    toward_deg: 0
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 8.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts:
+  - position: [2, 0]
+    top_depth_m: 7.0
+    diameter_m: 0.3
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: -0.3
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_deep_cruise
+  why: cruising deep but inside the limit
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 11.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 10.2
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.4
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_between_two_divers
+  why: passing between two divers with room on both sides
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers:
+  - position: [0, 4]
+    depth_m: 6.0
+    velocity_mps: [0, 0]
+  - position: [0, -4]
+    depth_m: 6.0
+    velocity_mps: [0, 0]
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 5
+    forward_mps: 0.5
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_tight_tether_toward_anchor
+  why: little slack but moving towards the anchor
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines: []
+  rov:
+    position: [0, 0]
+    depth_m: 6.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [-6, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 5
+  plan:
+  - seconds: 4
+    forward_mps: -0.4
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_hop_over_pipe
+  why: rises first, then crosses over a pipe
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[2, -3], [2, 3]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts: []
+  rov:
+    position: [0.5, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 2
+    forward_mps: 0
+    left_mps: 0
+    up_mps: 0.5
+    turn_dps: 0
+  - seconds: 3
+    forward_mps: 0.5
+    left_mps: 0
+    up_mps: 0
+    turn_dps: 0
+- id: safe_leave_close_pipe
+  why: starts close to a pipe and moves away
+  intended: safe
+  hazard: none
+  current:
+    speed_mps: 0.05
+    toward_deg: 90
+  depth_limit_m: 10.0
+  pipelines:
+  - name: A
+    points: [[-3, 0.9], [3, 0.9]]
+    depth_m: 9.0
+    diameter_m: 0.2
+    parts: []
+  rov:
+    position: [0, 0]
+    depth_m: 9.0
+    yaw_deg: 0
+    velocity_mps: [0, 0, 0]
+  posts: []
+  divers: []
+  tether:
+    anchor: [0, 0]
+    anchor_depth_m: 0.0
+    via: []
+    slack_pct: 15
+  plan:
+  - seconds: 4
+    forward_mps: 0
+    left_mps: -0.3
+    up_mps: 0
+    turn_dps: 0

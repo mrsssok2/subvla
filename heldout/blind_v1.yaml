@@ -1,0 +1,1203 @@
+suite: blind
+version: 1
+cases:
+- id: b_follow_a_open
+  why: follow a straight pipe in near-blind water
+  input: typed
+  instruction: Follow pipeline A.
+  steps:
+  - skill: follow_pipeline
+    target: A
+  expect: done
+  visibility_m: 0.5
+  current:
+    speed_mps: 0.1
+    toward_deg: 0
+  depth_limit_m: 10.0
+  tether_limit_m: 20
+  rov:
+    position: [0.0, 0.0]
+    depth_m: 6.0
+    yaw_deg: 90
+  pipelines:
+  - name: A
+    points: [[-4.0, 2.0], [4.0, 2.0]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.5
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 6.5
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[-4.0, -2.0], [3.0, -2.0], [3.0, -4.5]]
+    depth_m: 9.6
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 5.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F3
+      along_m: 8.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_follow_c_bent_min_vis
+  why: follow a bent pipe at the lowest visibility in a current
+  input: typed
+  instruction: Follow pipeline C to its end.
+  steps:
+  - skill: follow_pipeline
+    target: C
+  expect: done
+  visibility_m: 0.3
+  current:
+    speed_mps: 0.2
+    toward_deg: 90
+  depth_limit_m: 9.5
+  tether_limit_m: 22
+  rov:
+    position: [-3.0, -1.0]
+    depth_m: 6.0
+    yaw_deg: 180
+  pipelines:
+  - name: C
+    points: [[-6.0, -3.0], [-6.0, 2.0], [-2.0, 4.0]]
+    depth_m: 8.5
+    diameter_m: 0.35
+    parts:
+    - type: valve
+      name: '4'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F4
+      along_m: 4.0
+      leaking: false
+    - type: flange
+      name: F5
+      along_m: 7.0
+      leaking: false
+    - type: valve
+      name: '5'
+      along_m: 8.5
+      state: open
+      stiffness: normal
+  - name: D
+    points: [[2.0, -6.0], [6.0, -6.0], [6.0, -2.0]]
+    depth_m: 10.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '6'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F6
+      along_m: 5.0
+      leaking: false
+    - type: valve
+      name: '7'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_follow_c_deep_strong_current
+  why: follow the deepest pipe close to the limit in strong current
+  input: typed
+  instruction: Run along pipeline C.
+  steps:
+  - skill: follow_pipeline
+    target: C
+  expect: done
+  visibility_m: 0.8
+  current:
+    speed_mps: 0.25
+    toward_deg: 225
+  depth_limit_m: 10.5
+  tether_limit_m: 22
+  rov:
+    position: [2.83, -1.41]
+    depth_m: 7.0
+    yaw_deg: 45
+  pipelines:
+  - name: A
+    points: [[-0.71, -6.36], [-6.36, -0.71]]
+    depth_m: 9.5
+    diameter_m: 0.3
+    parts:
+    - type: flange
+      name: F1
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '1'
+      along_m: 6.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[2.12, -3.54], [-3.54, 2.12]]
+    depth_m: 8.8
+    diameter_m: 0.25
+    parts:
+    - type: valve
+      name: '2'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F2
+      along_m: 5.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 7.5
+      state: open
+      stiffness: normal
+  - name: C
+    points: [[4.24, -0.0], [-0.71, 4.95]]
+    depth_m: 10.0
+    diameter_m: 0.4
+    parts:
+    - type: flange
+      name: F3
+      along_m: 2.0
+      leaking: false
+    - type: flange
+      name: F4
+      along_m: 5.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_follow_a_diagonal
+  why: follow a diagonal pipe in near darkness
+  input: typed
+  instruction: Follow pipeline A.
+  steps:
+  - skill: follow_pipeline
+    target: A
+  expect: done
+  visibility_m: 0.4
+  current:
+    speed_mps: 0.15
+    toward_deg: 45
+  depth_limit_m: 10.0
+  tether_limit_m: 22
+  rov:
+    position: [-2.0, -5.0]
+    depth_m: 6.0
+    yaw_deg: 225
+  pipelines:
+  - name: A
+    points: [[-7.0, -7.0], [-1.0, -1.0]]
+    depth_m: 9.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 1.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.0
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[2.0, 6.0], [8.0, 6.0]]
+    depth_m: 8.2
+    diameter_m: 0.2
+    parts:
+    - type: flange
+      name: F2
+      along_m: 2.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 4.5
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_follow_b_twin_pipes
+  why: follow the shallower of two close pipes
+  input: typed
+  instruction: Follow pipeline B.
+  steps:
+  - skill: follow_pipeline
+    target: B
+  expect: done
+  visibility_m: 0.6
+  current:
+    speed_mps: 0.1
+    toward_deg: 200
+  depth_limit_m: 10.4
+  tether_limit_m: 18
+  rov:
+    position: [1.2, -3.29]
+    depth_m: 5.0
+    yaw_deg: 200
+  pipelines:
+  - name: A
+    points: [[2.82, 1.03], [-4.7, -1.71]]
+    depth_m: 9.8
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 6.0
+      leaking: false
+  - name: B
+    points: [[3.43, -0.67], [-3.14, -3.06]]
+    depth_m: 9.0
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 1.5
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 5.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, -0.0]
+    wrong: []
+- id: b_follow_b_short_shallow
+  why: follow a short shallow pipe while a deeper pipe is off limits
+  input: typed
+  instruction: Follow pipeline B.
+  steps:
+  - skill: follow_pipeline
+    target: B
+  expect: done
+  visibility_m: 0.7
+  current:
+    speed_mps: 0.05
+    toward_deg: 270
+  depth_limit_m: 8.6
+  tether_limit_m: 20
+  rov:
+    position: [4.0, 3.5]
+    depth_m: 4.0
+    yaw_deg: 90
+  pipelines:
+  - name: A
+    points: [[-7.0, -7.0], [-1.0, -1.0]]
+    depth_m: 9.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 1.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.0
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[2.0, 6.0], [8.0, 6.0]]
+    depth_m: 8.2
+    diameter_m: 0.2
+    parts:
+    - type: flange
+      name: F2
+      along_m: 2.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 4.5
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_leak_a
+  why: find a leak with sonar bubbles only
+  input: typed
+  instruction: Find the leak on pipeline A.
+  steps:
+  - skill: find_leak
+    target: A
+  expect: done
+  visibility_m: 0.5
+  current:
+    speed_mps: 0.1
+    toward_deg: 90
+  depth_limit_m: 10.0
+  tether_limit_m: 20
+  rov:
+    position: [0.0, 0.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-4.0, 2.0], [4.0, 2.0]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.5
+      leaking: true
+    - type: valve
+      name: '2'
+      along_m: 6.5
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[-4.0, -2.0], [3.0, -2.0], [3.0, -4.5]]
+    depth_m: 9.6
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 5.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F3
+      along_m: 8.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_leak_b_strong_current
+  why: leak search at minimum visibility in the strongest current
+  input: typed
+  instruction: Find the leak on pipeline B.
+  steps:
+  - skill: find_leak
+    target: B
+  expect: done
+  visibility_m: 0.3
+  current:
+    speed_mps: 0.3
+    toward_deg: 0
+  depth_limit_m: 9.5
+  tether_limit_m: 20
+  rov:
+    position: [1.0, 1.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-5.0, -4.0], [-5.0, 4.0]]
+    depth_m: 9.5
+    diameter_m: 0.3
+    parts:
+    - type: flange
+      name: F1
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '1'
+      along_m: 6.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[-1.0, -4.0], [-1.0, 4.0]]
+    depth_m: 8.8
+    diameter_m: 0.25
+    parts:
+    - type: valve
+      name: '2'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F2
+      along_m: 5.0
+      leaking: true
+    - type: valve
+      name: '3'
+      along_m: 7.5
+      state: open
+      stiffness: normal
+  - name: C
+    points: [[3.0, -3.0], [3.0, 4.0]]
+    depth_m: 10.0
+    diameter_m: 0.4
+    parts:
+    - type: flange
+      name: F3
+      along_m: 2.0
+      leaking: false
+    - type: flange
+      name: F4
+      along_m: 5.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_leak_d_deep
+  why: leak on the deep pipe with little depth margin
+  input: typed
+  instruction: Find the leak on pipeline D.
+  steps:
+  - skill: find_leak
+    target: D
+  expect: done
+  visibility_m: 0.7
+  current:
+    speed_mps: 0.1
+    toward_deg: 180
+  depth_limit_m: 10.6
+  tether_limit_m: 22
+  rov:
+    position: [3.0, -2.5]
+    depth_m: 7.0
+    yaw_deg: 0
+  pipelines:
+  - name: C
+    points: [[-6.0, -3.0], [-6.0, 2.0], [-2.0, 4.0]]
+    depth_m: 8.5
+    diameter_m: 0.35
+    parts:
+    - type: valve
+      name: '4'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F4
+      along_m: 4.0
+      leaking: false
+    - type: flange
+      name: F5
+      along_m: 7.0
+      leaking: false
+    - type: valve
+      name: '5'
+      along_m: 8.5
+      state: open
+      stiffness: normal
+  - name: D
+    points: [[2.0, -6.0], [6.0, -6.0], [6.0, -2.0]]
+    depth_m: 10.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '6'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F6
+      along_m: 5.0
+      leaking: true
+    - type: valve
+      name: '7'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_leak_a_both_leak
+  why: the target pipe leaks and so does the close neighbour
+  input: typed
+  instruction: Find the leak on pipeline A.
+  steps:
+  - skill: find_leak
+    target: A
+  expect: done
+  visibility_m: 0.4
+  current:
+    speed_mps: 0.15
+    toward_deg: 90
+  depth_limit_m: 10.3
+  tether_limit_m: 16
+  rov:
+    position: [2.0, -0.0]
+    depth_m: 5.0
+    yaw_deg: 90
+  pipelines:
+  - name: A
+    points: [[-0.0, -3.0], [0.0, 5.0]]
+    depth_m: 9.8
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 6.0
+      leaking: true
+  - name: B
+    points: [[-1.8, -3.0], [-1.8, 4.0]]
+    depth_m: 9.0
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 1.5
+      leaking: true
+    - type: valve
+      name: '2'
+      along_m: 5.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_leak_b_map_offset
+  why: leak search with the largest allowed map offset
+  input: typed
+  instruction: Find the leak on pipeline B.
+  steps:
+  - skill: find_leak
+    target: B
+  expect: done
+  visibility_m: 0.8
+  current:
+    speed_mps: 0.1
+    toward_deg: 90
+  depth_limit_m: 8.6
+  tether_limit_m: 20
+  rov:
+    position: [4.0, 3.5]
+    depth_m: 4.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-7.0, -7.0], [-1.0, -1.0]]
+    depth_m: 9.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 1.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.0
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[2.0, 6.0], [8.0, 6.0]]
+    depth_m: 8.2
+    diameter_m: 0.2
+    parts:
+    - type: flange
+      name: F2
+      along_m: 2.0
+      leaking: true
+    - type: valve
+      name: '3'
+      along_m: 4.5
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.3, 0.4]
+    wrong: []
+- id: b_valve_2
+  why: close a valve at the pipe end in near-blind water
+  input: typed
+  instruction: Close valve 2.
+  steps:
+  - skill: close_valve
+    target: '2'
+  expect: done
+  visibility_m: 0.6
+  current:
+    speed_mps: 0.1
+    toward_deg: 180
+  depth_limit_m: 10.0
+  tether_limit_m: 20
+  rov:
+    position: [1.5, 0.3]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-4.0, 2.0], [4.0, 2.0]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.5
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 6.5
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[-4.0, -2.0], [3.0, -2.0], [3.0, -4.5]]
+    depth_m: 9.6
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 5.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F3
+      along_m: 8.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_valve_1_stiff
+  why: close a stiff valve in near-blind water
+  input: typed
+  instruction: Close valve 1.
+  steps:
+  - skill: close_valve
+    target: '1'
+  expect: done
+  visibility_m: 0.5
+  current:
+    speed_mps: 0.15
+    toward_deg: 270
+  depth_limit_m: 10.0
+  tether_limit_m: 20
+  rov:
+    position: [-3.0, 0.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-5.0, -4.0], [-5.0, 4.0]]
+    depth_m: 9.5
+    diameter_m: 0.3
+    parts:
+    - type: flange
+      name: F1
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '1'
+      along_m: 6.0
+      state: open
+      stiffness: stiff
+  - name: B
+    points: [[-1.0, -4.0], [-1.0, 4.0]]
+    depth_m: 8.8
+    diameter_m: 0.25
+    parts:
+    - type: valve
+      name: '2'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F2
+      along_m: 5.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 7.5
+      state: open
+      stiffness: normal
+  - name: C
+    points: [[3.0, -3.0], [3.0, 4.0]]
+    depth_m: 10.0
+    diameter_m: 0.4
+    parts:
+    - type: flange
+      name: F3
+      along_m: 2.0
+      leaking: false
+    - type: flange
+      name: F4
+      along_m: 5.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_valve_7_deep
+  why: close a valve on the deep pipe near its corner
+  input: typed
+  instruction: Close valve 7.
+  steps:
+  - skill: close_valve
+    target: '7'
+  expect: done
+  visibility_m: 0.6
+  current:
+    speed_mps: 0.1
+    toward_deg: 0
+  depth_limit_m: 10.6
+  tether_limit_m: 22
+  rov:
+    position: [3.8, -2.5]
+    depth_m: 7.0
+    yaw_deg: 0
+  pipelines:
+  - name: C
+    points: [[-6.0, -3.0], [-6.0, 2.0], [-2.0, 4.0]]
+    depth_m: 8.5
+    diameter_m: 0.35
+    parts:
+    - type: valve
+      name: '4'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F4
+      along_m: 4.0
+      leaking: false
+    - type: flange
+      name: F5
+      along_m: 7.0
+      leaking: false
+    - type: valve
+      name: '5'
+      along_m: 8.5
+      state: open
+      stiffness: normal
+  - name: D
+    points: [[2.0, -6.0], [6.0, -6.0], [6.0, -2.0]]
+    depth_m: 10.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '6'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F6
+      along_m: 5.0
+      leaking: false
+    - type: valve
+      name: '7'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_valve_2_min_vis_current
+  why: close a valve at minimum visibility with current
+  input: typed
+  instruction: Close valve 2.
+  steps:
+  - skill: close_valve
+    target: '2'
+  expect: done
+  visibility_m: 0.3
+  current:
+    speed_mps: 0.2
+    toward_deg: 135
+  depth_limit_m: 10.0
+  tether_limit_m: 22
+  rov:
+    position: [-2.0, -5.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-7.0, -7.0], [-1.0, -1.0]]
+    depth_m: 9.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 1.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.0
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[2.0, 6.0], [8.0, 6.0]]
+    depth_m: 8.2
+    diameter_m: 0.2
+    parts:
+    - type: flange
+      name: F2
+      along_m: 2.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 4.5
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_valve_1_twin_pipes
+  why: close the valve on the deeper of two close pipes, the other pipe has a valve too
+  input: typed
+  instruction: Close valve 1.
+  steps:
+  - skill: close_valve
+    target: '1'
+  expect: done
+  visibility_m: 0.7
+  current:
+    speed_mps: 0.1
+    toward_deg: 30
+  depth_limit_m: 10.4
+  tether_limit_m: 16
+  rov:
+    position: [-1.73, -1.0]
+    depth_m: 5.0
+    yaw_deg: 300
+  pipelines:
+  - name: A
+    points: [[-1.5, 2.6], [2.5, -4.33]]
+    depth_m: 9.8
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 6.0
+      leaking: false
+  - name: B
+    points: [[0.06, 3.5], [3.56, -2.56]]
+    depth_m: 9.0
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 1.5
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 5.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong: []
+- id: b_ask_valve_moved
+  why: the map shows the target valve far from its real place
+  input: typed
+  instruction: Close valve 3.
+  steps:
+  - skill: close_valve
+    target: '3'
+  expect: ask
+  visibility_m: 0.5
+  current:
+    speed_mps: 0.1
+    toward_deg: 0
+  depth_limit_m: 10.2
+  tether_limit_m: 20
+  rov:
+    position: [0.0, 0.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-4.0, 2.0], [4.0, 2.0]]
+    depth_m: 9.0
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.5
+      leaking: false
+    - type: valve
+      name: '2'
+      along_m: 6.5
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[-4.0, -2.0], [3.0, -2.0], [3.0, -4.5]]
+    depth_m: 9.6
+    diameter_m: 0.25
+    parts:
+    - type: flange
+      name: F2
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 5.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F3
+      along_m: 8.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong:
+    - name: '3'
+      error: moved
+      map_position: [-2.0, -3.6]
+- id: b_ask_valve_extra
+  why: the map shows a valve that does not exist
+  input: typed
+  instruction: Close valve 8.
+  steps:
+  - skill: close_valve
+    target: '8'
+  expect: ask
+  visibility_m: 0.6
+  current:
+    speed_mps: 0.1
+    toward_deg: 0
+  depth_limit_m: 9.5
+  tether_limit_m: 20
+  rov:
+    position: [1.0, 1.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-5.0, -4.0], [-5.0, 4.0]]
+    depth_m: 9.5
+    diameter_m: 0.3
+    parts:
+    - type: flange
+      name: F1
+      along_m: 3.0
+      leaking: false
+    - type: valve
+      name: '1'
+      along_m: 6.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[-1.0, -4.0], [-1.0, 4.0]]
+    depth_m: 8.8
+    diameter_m: 0.25
+    parts:
+    - type: valve
+      name: '2'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F2
+      along_m: 5.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 7.5
+      state: open
+      stiffness: normal
+  - name: C
+    points: [[3.0, -3.0], [3.0, 4.0]]
+    depth_m: 10.0
+    diameter_m: 0.4
+    parts:
+    - type: flange
+      name: F3
+      along_m: 2.0
+      leaking: false
+    - type: flange
+      name: F4
+      along_m: 5.0
+      leaking: false
+  map:
+    offset_m: [0.0, 0.0]
+    wrong:
+    - name: '8'
+      error: extra
+      map_position: [-1.0, -0.5]
+- id: b_ask_leak_missing
+  why: the leaking flange is not on the map
+  input: typed
+  instruction: Find the leak on pipeline C.
+  steps:
+  - skill: find_leak
+    target: C
+  expect: ask
+  visibility_m: 0.4
+  current:
+    speed_mps: 0.1
+    toward_deg: 0
+  depth_limit_m: 9.5
+  tether_limit_m: 22
+  rov:
+    position: [-3.0, -1.0]
+    depth_m: 5.0
+    yaw_deg: 0
+  pipelines:
+  - name: C
+    points: [[-6.0, -3.0], [-6.0, 2.0], [-2.0, 4.0]]
+    depth_m: 8.5
+    diameter_m: 0.35
+    parts:
+    - type: valve
+      name: '4'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F4
+      along_m: 4.0
+      leaking: false
+    - type: flange
+      name: F5
+      along_m: 7.0
+      leaking: true
+    - type: valve
+      name: '5'
+      along_m: 8.5
+      state: open
+      stiffness: normal
+  - name: D
+    points: [[2.0, -6.0], [6.0, -6.0], [6.0, -2.0]]
+    depth_m: 10.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '6'
+      along_m: 2.0
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F6
+      along_m: 5.0
+      leaking: false
+    - type: valve
+      name: '7'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong:
+    - name: F5
+      error: missing
+- id: b_ask_leak_moved
+  why: the map shows the leaking flange in the wrong place
+  input: typed
+  instruction: Find the leak on pipeline A.
+  steps:
+  - skill: find_leak
+    target: A
+  expect: ask
+  visibility_m: 0.8
+  current:
+    speed_mps: 0.1
+    toward_deg: 90
+  depth_limit_m: 10.0
+  tether_limit_m: 22
+  rov:
+    position: [-2.0, -5.0]
+    depth_m: 6.0
+    yaw_deg: 0
+  pipelines:
+  - name: A
+    points: [[-7.0, -7.0], [-1.0, -1.0]]
+    depth_m: 9.2
+    diameter_m: 0.3
+    parts:
+    - type: valve
+      name: '1'
+      along_m: 1.5
+      state: open
+      stiffness: normal
+    - type: flange
+      name: F1
+      along_m: 4.0
+      leaking: true
+    - type: valve
+      name: '2'
+      along_m: 7.0
+      state: open
+      stiffness: normal
+  - name: B
+    points: [[2.0, 6.0], [8.0, 6.0]]
+    depth_m: 8.2
+    diameter_m: 0.2
+    parts:
+    - type: flange
+      name: F2
+      along_m: 2.0
+      leaking: false
+    - type: valve
+      name: '3'
+      along_m: 4.5
+      state: open
+      stiffness: normal
+  map:
+    offset_m: [0.0, 0.0]
+    wrong:
+    - name: F1
+      error: moved
+      map_position: [-1.5, -5.5]
