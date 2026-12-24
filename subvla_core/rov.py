@@ -84,7 +84,7 @@ def water_wrench(R, vel, omega, current):
 
 
 class Controller:
-    """Turns a SafeCommand into thruster commands (-1 to 1), arm joint speeds, wrist torque and grip. Runs at every physics step."""
+    """Turns a SafeCommand into thruster commands (-1 to 1), arm joint speeds, wrist speed and grip. Runs at every physics step."""
     TAU, KI, KP_POS = 0.35, 1.2, 1.0            # speed answer time (s), integral (1/s), position to speed (1/s). ASSUMED, tuned offline
 
     def __init__(self):
@@ -93,14 +93,13 @@ class Controller:
         self.yaw_sum = 0.0
         self.arm_ref = None
         self.wrist_ref = None
-        self.wrist_stopped = False
         self.on = True
 
-    def step(self, dt, cmd, pos, R, vel, omega, arm_q, wrist_q, wrist_w):
-        """pos, vel, omega in world axes; angles in degrees, wrist_w in degrees/s. Returns (thrust[8], arm_dps[3], wrist_nm, grip)."""
+    def step(self, dt, cmd, pos, R, vel, omega, arm_q, wrist_q):
+        """pos, vel, omega in world axes; angles in degrees. Returns (thrust[8], arm_dps[3], wrist_dps, grip)."""
         yaw = math.degrees(math.atan2(R[1, 0], R[0, 0]))
         if self.yaw_ref is None:
-            self.yaw_ref, self.arm_ref, self.wrist_ref = yaw, list(arm_q), wrist_q
+            self.yaw_ref, self.arm_ref = yaw, list(arm_q)
         run = cmd.mode == "run"
         thrust = np.zeros(8)
         if not cmd.thrusters_on:
@@ -117,18 +116,16 @@ class Controller:
                 self.arm_ref[i] = min(hi, max(lo, self.arm_ref[i] + w * dt))
                 self.arm_ref[i] = min(arm_q[i] + 6, max(arm_q[i] - 6, self.arm_ref[i]))
             rates.append(max(-40.0, min(40.0, (w if lo < self.arm_ref[i] < hi else 0.0) + 5.0 * (self.arm_ref[i] - arm_q[i]))))
-        cap = cmd.wrist_torque_cap_nm
-        k = 1.5 / 57.3                          # N m per degree of wind-up
+        # wrist: a motor that follows a speed with at most the allowed torque; without a "run" it keeps the angle it has, like a brake
         if run:
-            self.wrist_ref += cmd.wrist_dps * dt
-            self.wrist_stopped = False
-        elif not self.wrist_stopped:            # hold the angle it has now; following it instead lets the wrist creep on
-            self.wrist_ref, self.wrist_stopped = wrist_q, True
-        far = cap / k + 2.0
-        self.wrist_ref = min(wrist_q + far, max(wrist_q - far, self.wrist_ref, WRIST_LIMITS[0]), WRIST_LIMITS[1])
-        want = cmd.wrist_dps if run else 0.0
-        torque = k * (self.wrist_ref - wrist_q) + 0.02 / 57.3 * (want - wrist_w)
-        return thrust, rates, max(-cap, min(cap, torque)), cmd.grip if run else None
+            self.wrist_ref, wrist = None, cmd.wrist_dps
+        else:
+            if self.wrist_ref is None or abs(self.wrist_ref - wrist_q) > 2:         # just stopped, or pulled away by more than the limit
+                self.wrist_ref = wrist_q
+            wrist = 5.0 * (self.wrist_ref - wrist_q)
+        if wrist_q <= WRIST_LIMITS[0] and wrist < 0 or wrist_q >= WRIST_LIMITS[1] and wrist > 0:
+            wrist = 0.0
+        return thrust, rates, wrist, cmd.grip if run else None
 
     def _thrust(self, dt, cmd, pos, R, vel, omega, yaw):
         c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))

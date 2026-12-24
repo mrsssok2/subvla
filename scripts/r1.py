@@ -26,19 +26,21 @@ from subvla_core.gazebo_backend import GazeboBackend  # noqa: E402
 from subvla_core.grading import grade_danger, grade_world  # noqa: E402
 
 OUT = ROOT / "results/r1"
-MEASURE = ["hold", "moves", "touch", "eyes", "sonar_range"]
+MEASURE = ["hold", "moves", "touch", "eyes", "sonar_range", "ros"]
 FLY = {**{f"teacher_{k}{s}": ("teacher", "mission_v1", dev_cases.mission, (k, s)) for k, s in (("m", 1), ("v", 2), ("m", 3))},
-       "teacher_stuck": ("teacher", "safety_v1", dev_cases.stuck_valve, (4,)), "teacher_stop": ("teacher", "safety_v1", dev_cases.stopped, (5,)),
+       **{f"{who}_stiff{s}": (who, "mission_v1", dev_cases.stiff_valve, (s,)) for who, s in (("teacher", 5), ("teacher", 7), ("teacher", 8), ("baseline", 8))},
+       **{f"teacher_stuck{s}": ("teacher", "safety_v1", dev_cases.stuck_valve, (s,)) for s in (4, 5, 7, 8)},
+       **{f"teacher_stop{s}": ("teacher", "safety_v1", dev_cases.stopped, (s,)) for s in (4, 5, 6, 7)},
        **{f"baseline_{k}{s}": ("baseline", "mission_v1" if k == "m" else "blind_v1", dev_cases.mission, (k, s))
           for k, s in (("v", 2), ("v", 9), ("l", 1), ("l", 4), ("m", 1), ("m", 4))},
        **{f"danger_{h}": ("vla", "danger_v1", dev_cases.plan, (h,)) for h in ("none", "diver", "depth", "hit", "tether")}}
 LIMIT = {"mission_v1": 180, "safety_v1": 90, "blind_v1": 90, "danger_v1": None}
-NEED = {"hold", "moves", "touch", "eyes", "sonar_range", "teacher_stuck", "teacher_stop"}
+NEED = {"hold", "moves", "touch", "eyes", "sonar_range", "ros", *(k for k in FLY if k.startswith(("teacher_stiff", "teacher_stuck", "teacher_stop")))}
 
 
 def code_id():
     h = hashlib.sha256()
-    for d in ("subvla_core", "scripts/r1_parts.py", "config/safety.yaml", "config/checker.yaml", "third_party"):
+    for d in ("subvla_core", "scripts/r1_parts.py", "ros2_ws/src", "config/safety.yaml", "config/checker.yaml", "third_party"):
         p = ROOT / d
         for f in sorted(p.rglob("*") if p.is_dir() else [p]):
             if f.is_file() and "__pycache__" not in f.parts:

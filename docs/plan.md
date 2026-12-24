@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-23: **approved by the user; blocks A0 to A4 done.** Research and sources: `docs/research.md`.
+Status 2026-12-23: **approved by the user; blocks A0 to A4 done, A5 almost (final run R1 is missing).** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
@@ -203,4 +203,4 @@ These rows describe skill only. Any broken safety rule is reported as a failed e
 8. **Weak VLA:** scripted baseline next to it and pass bars set before training (sections 5 and 6).
 9. **Collisions (2026-12-24):** more than 20 N counts as a broken safety rule in every suite.
 10. **"Problem known" table (2026-12-24):** approved (`docs/exam/README.md`). Condition: measure the sonar range in the first Gazebo run (R1),
-    set it from that, lock it before the freeze, and never change it after seeing exam results.
+    set it from that, lock it before the freeze, and never change it after seeing exam results. **Measured: 2.5 m.**

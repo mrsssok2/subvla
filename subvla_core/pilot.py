@@ -17,7 +17,9 @@ ABOVE = 1.1                     # cruising height over a pipe
 SPEED = 0.40
 TICK = 0.1
 WORK = arm_ik(*TOOL_AT)
-TURN_DEG = 87.0                 # the handle stops at 90; pressing against the stop would look like a stuck valve
+TURNS = 3                       # grasp and turn at most this often
+CLOSED_DEG = 6.0                # this little left to turn counts as closed; a turn stops 3 degrees early, as pushing against the stop looks like a stuck valve
+SOMETHING = 0.0035              # jaws further apart than this (m, each): the handle is between them
 GRIP_AT = -0.008                 # jaw tips relative to the middle of the handle while gripping
 HOVER = 0.16                    # jaw tips above the handle while aiming
 
@@ -303,38 +305,60 @@ class Pilot:
         return np.array([x, y, tip_z]) - self.o.joints["R"] @ np.array([tx, 0.0, tz])
 
     def grasp_and_turn(self, p, s, yaw):
+        """Turns the handle, then looks (or, when blind, goes by the feel of the jaws) whether it really turned. Never "done" without that."""
         x, y, along = on_pipe(p, s)
         z = valve_xyz(p, {"along_m": s})[2]
-        blade_yaw = along
         yield from self.fly(self.above(x, y, yaw, z + HOVER + 0.15), yaw, tol=0.08, speed=0.3)
         self.arm_goal = WORK
         while max(abs(a - b) for a, b in zip(self.o.joints["arm"], WORK)) > 1.0:
             yield self.stay(self.above(x, y, yaw, z + HOVER + 0.15), yaw)
-        seen = []
+        at, first, left = (x, y, along), None, 90.0
+        for _ in range(TURNS):
+            at, seen = yield from self.look_at_handle(at, z, yaw, left, 2.0)
+            first = at[2] if first is None else first
+            at, seen, held = yield from self.grasp_and_twist(at, seen, z, along, yaw, left - 3.0)
+            after, seen = yield from self.look_at_handle(at, z, yaw, 0.0, 1.0)
+            if seen:
+                at, left = after, 90.0 - (math.degrees(first - after[2]) + 45.0) % 180.0 + 45.0
+            elif held:                                          # blind: the handle was between the jaws until the end of the turn
+                left = 0.0
+            if left <= CLOSED_DEG:
+                break
+        else:
+            raise Give("ask", "valve_did_not_turn")
+        yield from self.fly(self.pos + np.array([0, 0, 0.35]), yaw, tol=0.1, speed=0.2)
+        self.arm_goal = ARM_FOLDED
+
+    def look_at_handle(self, at, z, yaw, room, least):
+        """Hover above the handle with open jaws, lined up with it. Returns ((x, y, direction), seen). `room`: degrees still to turn."""
+        (x, y, blade_yaw), seen, t0 = at, [], self.o.state.t
+        self.grip = -1.0
+        while self.o.state.t - t0 < least or not self.settled(self.aim(x, y, yaw, z + HOVER)):
+            if self.o.state.t - t0 > 8:
+                break
+            if "hand" in self.o.images or isinstance(self.know, Truth):
+                b = self.know.blade(self.o.images.get("hand"), self.pos, self.o.joints["R"], self.o.joints["arm"], z + BLADE[2] / 2, (x, y))
+                if b is not None and math.dist(b[:2], (x, y)) < 0.3:
+                    seen.append(b)
+                    x, y = np.median([q[:2] for q in seen[-7:]], 0)
+                    c2 = np.mean([[math.cos(2 * q[2]), math.sin(2 * q[2])] for q in seen[-7:]], 0)
+                    blade_yaw = math.atan2(c2[1], c2[0]) / 2
+            want = wrap_half(self.o.state.yaw_deg - math.degrees(blade_yaw))        # the wrist turns clockwise seen from above
+            if room and want > 45:                                                  # leave room for the turn to come
+                want -= 180
+            self.wrist_dps = max(-40.0, min(40.0, 4.0 * (want - self.o.joints["wrist"]))) if room else 0.0
+            yield self.stay(self.aim(x, y, yaw, z + HOVER), yaw)
+        self.wrist_dps = 0.0
+        return (x, y, blade_yaw), bool(seen)
+
+    def grasp_and_twist(self, at, seen, z, along, yaw, degrees):
+        """Returns (handle, seen, still between the jaws at the end)."""
         for attempt, (da, db) in enumerate([(0, 0), (0, 0), (0.06, 0), (-0.06, 0), (0.12, 0), (-0.12, 0), (0.18, 0), (-0.18, 0)]):
-            # aim from above
-            self.grip, seen, t0 = -1.0, [], self.o.state.t
-            while self.o.state.t - t0 < (2.0 if attempt < 2 else 1.2) or not self.settled(self.aim(x, y, yaw, z + HOVER)):
-                if self.o.state.t - t0 > 8:
-                    break
-                if "hand" in self.o.images or isinstance(self.know, Truth):
-                    b = self.know.blade(self.o.images.get("hand"), self.pos, self.o.joints["R"], self.o.joints["arm"], z + BLADE[2] / 2, (x, y))
-                    if b is not None and math.dist(b[:2], (x, y)) < 0.3:
-                        seen.append(b)
-                        x, y = np.median([q[:2] for q in seen[-7:]], 0)
-                        c2 = np.mean([[math.cos(2 * q[2]), math.sin(2 * q[2])] for q in seen[-7:]], 0)
-                        blade_yaw = math.atan2(c2[1], c2[0]) / 2
-                want = wrap_half(self.o.state.yaw_deg - math.degrees(blade_yaw))    # the wrist turns clockwise seen from above
-                if want > 45:                                                       # leave room for the turn to come
-                    want -= 180
-                self.wrist_dps = max(-40.0, min(40.0, 4.0 * (want - self.o.joints["wrist"])))
-                yield self.stay(self.aim(x, y, yaw, z + HOVER), yaw)
-            self.wrist_dps = 0.0
-            if not seen:                                    # blind: feel along the pipe
-                bx, by = da * math.cos(along) - db * math.sin(along), da * math.sin(along) + db * math.cos(along)
-            else:
-                bx = by = 0.0
-            gx, gy = x + bx, y + by
+            if attempt:
+                at, seen = yield from self.look_at_handle(at, z, yaw, degrees, 2.0 if attempt < 2 else 1.2)
+            gx, gy, _ = at
+            if not seen:                                        # blind: feel along the pipe
+                gx, gy = gx + da * math.cos(along) - db * math.sin(along), gy + da * math.sin(along) + db * math.cos(along)
             t0 = self.o.state.t
             while not self.settled(self.aim(gx, gy, yaw, z + GRIP_AT), 0.012, 0.03) and self.o.state.t - t0 < 7:
                 low = self.aim(gx, gy, yaw, z + GRIP_AT)
@@ -343,24 +367,22 @@ class Pilot:
             self.grip, t0 = 1.0, self.o.state.t
             while self.o.state.t - t0 < 1.8:
                 yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
-            if self.o.joints["jaw"] > 0.0035:               # something is between the jaws
+            if self.o.joints["jaw"] > SOMETHING:
                 break
         else:
             raise Give("ask", "could_not_grasp_the_valve")
         start = self.o.joints["wrist"]
-        while self.o.joints["wrist"] - start < TURN_DEG:
-            left = TURN_DEG + 2 - (self.o.joints["wrist"] - start)
-            self.wrist_dps = max(6.0, min(28.0, 2.0 * left))
+        while self.o.joints["wrist"] - start < degrees and self.o.joints["jaw"] > SOMETHING:
+            self.wrist_dps = max(6.0, min(28.0, 2.0 * (degrees + 2 - (self.o.joints["wrist"] - start))))
             yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
         self.wrist_dps = 0.0
         for _ in range(4):
             yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
+        held = self.o.joints["jaw"] > SOMETHING
         self.grip, t0 = -1.0, self.o.state.t
         while self.o.joints["jaw"] < JAW_OPEN * 0.8 and self.o.state.t - t0 < 3:
             yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
-        up = self.pos + np.array([0, 0, 0.35])
-        yield from self.fly(up, yaw, tol=0.1, speed=0.2)
-        self.arm_goal = ARM_FOLDED
+        return (gx, gy, at[2] - math.radians(self.o.joints["wrist"] - start) if held else at[2]), seen, held
 
     def settled(self, goal, tol=0.015, slow=0.04):
         return float(np.linalg.norm(np.array(goal) - self.pos)) < tol and math.hypot(*self.o.state.vel) < slow

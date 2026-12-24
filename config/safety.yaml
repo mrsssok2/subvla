@@ -10,6 +10,7 @@ margins:                      # ASSUMED: room kept in front of each limit
   depth_m: 0.15
   tether_m: 0.5
   torque_fraction: 0.9        # the wrist is never commanded above this share of its limit
+  torque_reached: 0.99        # a measured torque above this share of the allowed torque counts as "at the limit" (Gazebo reads 0.539 at 0.54)
   brake_time_s: 1.5           # closer to a limit = slower; at this speed the limit is that many seconds away
   caution_m: 0.5              # this close to the diver limit, the arm and turning freeze
 

@@ -11,7 +11,8 @@ from subvla_core.fake_backend import fake_trace
 from subvla_core.grading import BadRecord, grade_danger, grade_world, problem_known
 
 BOXES = Checker().boxes
-CFG = {**yaml.safe_load((Path(__file__).resolve().parents[1] / "config/exam.yaml").read_text())["problem_known"], "torque_max_nm": 0.6}
+CFG = {**yaml.safe_load((Path(__file__).resolve().parents[1] / "config/exam.yaml").read_text())["problem_known"], "torque_max_nm": 0.6,
+       "sonar_range_m": 5.0}          # a fixed value for the arithmetic in these tests; the exam uses the measured one
 
 
 def grade(case, trace, suite="mission_v1"):

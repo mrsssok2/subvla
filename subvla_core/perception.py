@@ -14,7 +14,7 @@ from subvla_core.language import nearest_pipe
 from subvla_core.layout import DIGIT, VALVE_TOP, digit_boxes, heading, plate_frame
 
 STEP = 0.04                                     # length of one cell along the pipe
-SONAR_RANGE = 5.0                               # placeholder like exam.yaml's sonar_range_m, measured in run R1
+SONAR_RANGE = 5.0                               # echoes used up to here. A valve is recognised reliably only up to 2.5 m; false alarms: 0 of 468 (run R1)
 SONAR_VALVE, SONAR_BUBBLE = 0.49, 0.66          # mean echo of a valve; echo of a stream of bubbles averaged over WIDE cells. From offline flights
 WIDE = 9                                        # 36 cm: a rising stream is wide, valves and flanges are narrow
 WINDOW = 6                                      # sonar looks per window

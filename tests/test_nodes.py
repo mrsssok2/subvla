@@ -73,3 +73,24 @@ def test_robot_holds_when_a_node_dies():
     for _ in range(80):                                     # no safety node any more
         s.tick()
     assert math.hypot(*s.sim.state().vel) < 0.05
+
+
+def test_nodes_may_start_one_after_the_other():
+    """Run R1: the pilot node started last, so the safety node asked for help before the mission began, and stayed there."""
+    state = to_json(RobotState(0.0, (1.0, 2.0, 3.0), 0.0, (0.0, 0.0, 0.0), ((1.0, 2.0, 3.0),), 0.0, 5.0))
+    s = SafetyLogic()
+    s.on_text("state", state)
+    assert [s.tick(t).mode for t in (0.0, 5.0, 14.9)] == ["hold"] * 3
+    assert s.tick(15.1).mode == "ask"                       # but it does not wait for ever
+    s = SafetyLogic()
+    s.on_text("state", state)
+    s.tick(0.0)
+    s.on_text("keys", "stop")
+    assert s.tick(1.0).mode == "stop" and s.tick(2.0).mode == "stop"      # STOP works during the start as well
+
+
+def test_stop_topic_takes_ordinary_publishers():
+    from subvla_core.exam import ROOT
+    code = (ROOT / "ros2_ws/src/subvla_ros/subvla_ros/safety_node.py").read_text()
+    line = next(x for x in code.splitlines() if 'self.listen("keys"' in x)
+    assert "qos" not in line

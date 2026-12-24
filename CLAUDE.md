@@ -55,6 +55,7 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
 
 ## Commands
 - Tests: `scripts/test.sh` (all files in parallel, about 20 s), or `.venv/bin/python -m pytest -q tests/test_X.py`
+- First Gazebo run (takes the lock): `scripts/run_r1.sh`, one part: `scripts/run_r1.sh --only hold`
 - Exam format check (the user runs it; prints only rule and case id): `.venv/bin/python scripts/check_heldout.py heldout/<suite>.yaml`
 
 ## Machine
@@ -70,7 +71,10 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
   results against toy references only, NOT Gazebo: `docs/results/2026-12-23_a3_danger_checker_dev.md`.
 - 2026-12-23: **A4 done:** exam runner (`docs/exam/README.md`, `scripts/run_exam.sh`). Tested with a pretend simulator only. NOT frozen, the
   held-out exam NOT started. `subvla_core/gazebo_backend.py` is still missing: it comes with A5.
-- User 2026-12-24: "problem known" table in `docs/exam/README.md` approved. The 5 m sonar range is a placeholder: measure it in the first
-  Gazebo run, set it in `config/exam.yaml`, lock it before the freeze, never change it after seeing exam results.
-- Next: A5 (Gazebo world, ROV, ROS 2 nodes, scripted teacher and baseline).
+- User 2026-12-24: "problem known" table in `docs/exam/README.md` approved. The sonar range is now measured (run R1: **2.5 m**) and set in
+  `config/exam.yaml`. Never change it after seeing exam results.
+- 2026-12-24: **A5 almost done** (final R1 stopped for a laptop restart; next: run `scripts/run_r1.sh` again, it resumes; then add its table to
+  the results file, commit, A5 summary): Gazebo world, ROV, tether, sensors, ROS 2 nodes, teacher and baseline (`docs/world.md`). First Gazebo run:
+  `docs/results/2026-12-24_r1_gazebo.md`. Spoken instructions and the VLA are missing (A6). NOT frozen, held-out exam NOT started.
+- Next: finish A5, then A6 (VLA pipeline) after the user's go.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.

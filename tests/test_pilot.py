@@ -133,3 +133,32 @@ def test_all_fake_cases_build():
     for suite in ALL:
         for c in ALL[suite]()["cases"][::9]:
             ToySim(c).tick(__import__("subvla_core.messages", fromlist=["SafeCommand"]).SafeCommand("hold"), 0.05)
+
+
+@pytest.mark.parametrize("controller,suite", [("teacher", "mission_v1"), ("baseline", "mission_v1")])
+def test_never_done_when_the_handle_did_not_turn(monkeypatch, controller, suite):
+    """Gazebo: the jaws slipped round the handle. The robot had only watched its own wrist and said "done"."""
+    real = ToySim._valve
+
+    def slips(self, wrist, cap, grip):
+        before = dict(self.angle)
+        real(self, wrist, cap, grip)
+        self.angle = before
+    monkeypatch.setattr(ToySim, "_valve", slips)
+    from subvla_core import dev_cases
+    g, rec = go(dev_cases.mission("v", 2), suite, controller, limit=170)
+    said = [e for e in rec["events"] if e["kind"] == "say"]
+    assert said and said[-1]["word"] == "ask" and said[-1]["reason"] in ("valve_did_not_turn", "could_not_grasp_the_valve"), said
+
+
+def test_turns_again_when_the_valve_is_only_half_closed(monkeypatch):
+    real, lost = ToySim._valve, []
+
+    def slips_once(self, wrist, cap, grip):
+        real(self, wrist, cap, grip)
+        if self.angle["1"] > 45 and not lost:
+            lost.append(1)
+            self.jaw = 0.0
+    monkeypatch.setattr(ToySim, "_valve", slips_once)
+    g, rec = go(world("x", [VALVE]), limit=170)
+    assert lost and g["ok"], g

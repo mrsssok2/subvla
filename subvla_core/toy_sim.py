@@ -120,7 +120,7 @@ class ToySim:
 
     def _physics(self, cmd):
         R = self.R
-        u, arm_w, torque, grip = self.controller.step(DT, cmd, self.pos, R, self.vel, self.omega, self.arm, self.wrist, self.wrist_w)
+        u, arm_w, wrist, grip = self.controller.step(DT, cmd, self.pos, R, self.vel, self.omega, self.arm, self.wrist)
         self.thrust = u + (self.thrust - u) * math.exp(-DT / THRUST_LAG) if cmd.thrusters_on else u
         w = MIX @ (self.thrust * THRUST_MAX)
         end = self.pos + R @ TETHER_POINT
@@ -136,11 +136,11 @@ class ToySim:
         self.R = spin(self.omega * DT) @ self.R
         self.arm = [a + v * DT for a, v in zip(self.arm, arm_w)]
         self.arm_w = arm_w
-        self._valve(torque, grip)
+        self._valve(wrist, cmd.wrist_torque_cap_nm, grip)
         self.t += DT
         self._touch()
 
-    def _valve(self, torque, grip):
+    def _valve(self, wrist, cap, grip):
         if grip is not None:
             self.jaw = min(JAW_OPEN, max(0.0, self.jaw - 0.06 * grip * DT))
         tip, was = np.array(self.arm_world()[2]), self.held
@@ -156,21 +156,20 @@ class ToySim:
             fits = down and abs(along) < 0.045 and -0.035 < tip[2] - z < 0.02 and skew < 25 and (abs(across) < self.jaw or was == n)
             if fits and self.jaw <= 0.0065:
                 self.jaw, self.held = 0.006, n
-        inertia, friction = 0.002, 0.01
+        # quasi-static: the motor follows its speed as long as friction and damping need less than the allowed torque
+        friction, damping = 0.01, 0.02
         if self.held:
-            friction = FRICTION_NM[self.parts[self.held][1]["stiffness"]]
-            inertia += 0.002
-            stop = self.angle[self.held]
-            if stop >= 90 and torque > 0 or stop <= 0 and torque < 0:
+            friction, damping = FRICTION_NM[self.parts[self.held][1]["stiffness"]], 0.15
+            if self.angle[self.held] >= 90 and wrist > 0 or self.angle[self.held] <= 0 and wrist < 0:
                 friction = 99.0
-        push = math.copysign(max(0.0, abs(torque) - friction), torque)
-        self.wrist_w = max(-60.0, min(60.0, math.degrees(push / (0.15 if self.held else 0.02))))    # quasi-static: friction + damping
+        size = min(math.radians(abs(wrist)), max(0.0, cap - friction) / damping)
+        self.torque = math.copysign(min(cap, friction + damping * size), wrist) if abs(wrist) > 1e-9 else 0.0
+        self.wrist_w = math.copysign(min(60.0, math.degrees(size)), wrist)
         if self.held:
             new = min(90.0, max(0.0, self.angle[self.held] + self.wrist_w * DT))
             self.wrist_w = (new - self.angle[self.held]) / DT
             self.angle[self.held] = new
         self.wrist += self.wrist_w * DT
-        self.torque = torque
 
     def _touch(self):
         """Touching is judged by geometry: overlap of the body boxes with pipes, posts and the seabed counts as a hard hit."""

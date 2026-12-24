@@ -45,21 +45,31 @@ def test_follows_speeds_and_brakes():
     assert np.linalg.norm(s.state().vel) < 0.1
 
 
+def gripping(stiffness):
+    """The jaws hold the handle of the open valve 1."""
+    case = world("x", [VALVE])
+    p, q = next((p, q) for p in case["pipelines"] for q in p["parts"] if q["type"] == "valve")
+    q["stiffness"], case["rov"]["yaw_deg"] = stiffness, math.degrees(layout.heading(p["points"], q["along_m"]))
+    s = ToySim(case)
+    s.arm, s.jaw = list(rov.arm_ik(*rov.TOOL_AT)), 0.006
+    s.pos = np.array(layout.valve_xyz(p, q)) - s.R @ np.array([rov.TOOL_AT[0], 0.0, rov.TOOL_AT[1]])
+    s.tick(SafeCommand("stop"), 0.01)
+    assert s.held == q["name"]
+    return s
+
+
 def test_thrusters_off_and_torque_cap():
     s = ToySim(world("x", []))
     s.tick(SafeCommand("run", vel=(0.4, 0.2, 0)), 1)
     s.tick(SafeCommand("thrusters_off", thrusters_on=False), 0.05)
     assert s.measures()["thrust"] == 0
-    c = rov.Controller()
-    R = np.eye(3)
-    for cap in (0.0, 0.54):
+    for cap in (0.0, 0.54):                             # a stuck valve: the wrist pushes with the whole cap, never more
+        s = gripping("stuck")
         worst = 0
-        for _ in range(500):
-            _, _, torque, _ = c.step(0.01, SafeCommand("run", wrist_dps=30, wrist_torque_cap_nm=cap), np.zeros(3), R, np.zeros(3), np.zeros(3),
-                                     rov.ARM_FOLDED, 0.0, 0.0)
-            worst = max(worst, abs(torque))
-        assert worst <= cap
-    assert worst == pytest.approx(0.54)
+        for _ in range(200):
+            s.tick(SafeCommand("run", wrist_dps=30, wrist_torque_cap_nm=cap), 0.01)
+            worst = max(worst, abs(s.torque))
+        assert worst == pytest.approx(cap) and s.valves()[s.held] == 0
 
 
 def test_valves_can_be_turned_within_the_cap_except_stuck_ones():
@@ -86,7 +96,7 @@ def test_every_world_is_complete_xml(suite):
             root = ET.fromstring(sdf.world(c, sensors))
             names = {v.get("name") for v in root.iter("visual")}
             assert {f"v_{s.name}" for s in layout.solids(c)} <= names
-            assert len(list(root.iter("sensor"))) == len(sdf.TOUCH) + (3 if sensors else 0)
+            assert len(list(root.iter("sensor"))) == 1 + len(sdf.TOUCH) + (3 if sensors else 0)
             for m in root.iter("model"):
                 own = [e.get("name") for e in m if e.tag in ("link", "joint")]
                 assert len(own) == len(set(own))
@@ -194,15 +204,23 @@ def test_danger_case_worlds_can_start():
 
 
 def test_wrist_holds_its_angle_after_a_stop():
-    """Run R1: after a STOP the wrist crept on at 1.2 degrees/s (limit 1.0), because its target followed it."""
-    c, q, w, R, far = rov.Controller(), 0.0, 0.0, np.eye(3), []
-    for i in range(1500):
-        cmd = SafeCommand("run", wrist_dps=30, wrist_torque_cap_nm=0.54) if i < 500 else SafeCommand("stop", wrist_torque_cap_nm=0.54)
-        torque = c.step(0.004, cmd, np.zeros(3), R, np.zeros(3), np.zeros(3), rov.ARM_FOLDED, q, w)[2]
-        w += np.degrees((torque + (0.02 if i >= 500 else 0.0) - 0.004 * np.radians(w)) / 0.002) * 0.004        # something pulls gently at it
-        q += w * 0.004
-        far.append(q)
-    assert abs(far[-1] - far[750]) < 1.0 and abs(far[-1] - far[499]) < 6
+    """Run R1: after a STOP the wrist crept on at 2 degrees/s, after the second one at 9 (limit 1.0): it was held by a soft spring."""
+    for mode in ("stop", "hold", "ask", "thrusters_off"):
+        c, q, far = rov.Controller(), 0.0, []
+        for i in range(1000):
+            cmd = SafeCommand("run" if i < 300 else mode, wrist_dps=30, wrist_torque_cap_nm=0.54, thrusters_on=mode != "thrusters_off")
+            speed = c.step(0.004, cmd, np.zeros(3), np.eye(3), np.zeros(3), np.zeros(3), rov.ARM_FOLDED, q)[2]
+            q += speed * 0.004
+            far.append(q)
+        assert far[299] == pytest.approx(36) and max(abs(v - far[299]) for v in far[300:]) < 0.01
+
+
+def test_wrist_does_not_swing_back_after_it_was_pulled_away():
+    """A pull above the torque limit turns the wrist by force. It then keeps the new angle (at most 2 degrees back)."""
+    c, args = rov.Controller(), (np.zeros(3), np.eye(3), np.zeros(3), np.zeros(3), rov.ARM_FOLDED)
+    c.step(0.004, SafeCommand("stop"), *args, 10.0)
+    assert c.step(0.004, SafeCommand("stop"), *args, 10.0)[2] == 0
+    assert c.step(0.004, SafeCommand("stop"), *args, 25.0)[2] == 0
 
 
 def test_the_folded_arm_does_not_block_the_sonar():
@@ -212,3 +230,13 @@ def test_the_folded_arm_does_not_block_the_sonar():
         for dx in (-0.025, 0.025):
             forward, down = x + dx - sonar.MOUNT[0], sonar.MOUNT[2] - (z + 0.025)
             assert math.atan2(down, max(forward, 1e-6)) > lowest
+
+
+def test_a_handle_does_not_rub_on_its_stem():
+    """Run R1: stem and handle touched. In Gazebo the jaws then slipped through stiff handles, and valves stopped at 37 to 76 %."""
+    root = ET.fromstring(sdf.world(world("x", [VALVE]), False))
+    find = lambda start: next(e for e in root.iter("collision") if e.get("name").startswith(start))
+    stem, handle = find("c_stem_"), next(m for m in root.iter("model") if m.get("name").startswith("valve_"))
+    top = float(stem.find("pose").text.split()[2]) + float(stem.find("geometry/cylinder/length").text) / 2
+    under = float(handle.find("pose").text.split()[2]) - float(handle.find("link/collision/geometry/box/size").text.split()[2]) / 2
+    assert 0.002 < under - top < 0.005

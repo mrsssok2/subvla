@@ -37,9 +37,10 @@ class GazeboSim:
         from gz.msgs10.contacts_pb2 import Contacts
         from gz.msgs10.image_pb2 import Image
         from gz.msgs10.laserscan_pb2 import LaserScan
-        from gz.math7 import Pose3d, Vector3d
+        from gz.msgs10.wrench_pb2 import Wrench
+        from gz.math7 import Pose3d, Vector2d, Vector3d
         from gz.transport13 import Node
-        self.gz, self.V, self.Pose = sim, Vector3d, Pose3d
+        self.gz, self.V, self.V2, self.Pose = sim, Vector3d, Vector2d, Pose3d
         self.case, self.rng = case, np.random.default_rng(seed)
         r = case["rov"]
         self.t, self.steps = 0.0, 0
@@ -68,6 +69,7 @@ class GazeboSim:
         self.node = Node()
         for link in TOUCH:
             self.node.subscribe(Contacts, f"/touch/{link}", lambda m, link=link: self._touched(link, m))
+        self.node.subscribe(Wrench, "/wrist_torque", lambda m: self._got("wrist", m))
         if sensors:
             for name in cameras.CAMERAS:
                 self.node.subscribe(Image, f"/{name}/image", lambda m, k=name: self._got(k, m))
@@ -89,16 +91,16 @@ class GazeboSim:
         with self.lock:
             self.contacts[link] = msg
 
-    def _wait(self, name):
-        """Newest picture: at most one picture period old."""
-        want, end = self.t - 1.0 / 5 - 1e-3, time.monotonic() + WAIT_S
+    def _wait(self, name, age=1.0 / 5):
+        """Newest picture (at most one picture period old) or measurement."""
+        want, end = self.t - age - 1e-3, time.monotonic() + WAIT_S
         with self.lock:
             while True:
                 m = self.new.get(name)
                 if m is not None and m.header.stamp.sec + m.header.stamp.nsec * 1e-9 >= want:
                     return m
                 if not self.lock.wait(max(0.0, end - time.monotonic())):
-                    raise SimFault(f"no picture from {name}")
+                    raise SimFault(f"nothing new from {name}")
 
     # ---- every physics step
     def _find(self, ecm):
@@ -127,7 +129,7 @@ class GazeboSim:
                 self.jump = None
             if self.cmd is None:
                 return
-            u, rates, torque, grip = self.controller.step(STEP, self.cmd, self.pos, self.R, self.vel, self.omega, self.arm, self.wrist, self.wrist_w)
+            u, rates, wrist, grip = self.controller.step(STEP, self.cmd, self.pos, self.R, self.vel, self.omega, self.arm, self.wrist)
             self.thrust = u + (self.thrust - u) * math.exp(-STEP / THRUST_LAG) if self.cmd.thrusters_on else u
             w = MIX @ (self.thrust * THRUST_MAX)
             arm = self.R @ TETHER_POINT
@@ -138,8 +140,9 @@ class GazeboSim:
             self.links["base"].add_world_wrench(ecm, self.V(*f), self.V(*m))
             for name, rate in zip(JOINTS[:3], rates):
                 self.joints[name].set_velocity(ecm, [math.radians(rate)])
-            self.torque = torque
-            self.joints["wrist"].set_force(ecm, [torque])
+            cap = max(1e-6, self.cmd.wrist_torque_cap_nm)
+            self.joints["wrist"].set_effort_limits(ecm, [self.V2(-cap, cap)])
+            self.joints["wrist"].set_velocity(ecm, [math.radians(wrist)])
             for name in ("grip_l", "grip_r"):
                 self.joints[name].set_velocity(ecm, [0.03 * (grip or 0.0)])
             for i, d in enumerate(self.case.get("divers") or []):
@@ -190,6 +193,7 @@ class GazeboSim:
         if self.steps == before:
             raise SimFault("Gazebo does not move on")
         self._judge_contacts()
+        self.torque = self._wait("wrist", 2 * STEP).torque.x        # measured in the joint, about the wrist's axis
 
     def _steps(self, seconds):
         """0.05 s is 12.5 physics steps: 12 and 13 in turn."""

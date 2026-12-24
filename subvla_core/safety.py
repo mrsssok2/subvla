@@ -26,6 +26,7 @@ class Limits:
     margin_depth_m: float
     margin_tether_m: float
     torque_fraction: float
+    torque_reached: float
     brake_time_s: float
     caution_m: float
     hull_radius_m: float
@@ -45,10 +46,10 @@ class Limits:
         m = d.pop("margins")
         t = d.pop("timeouts_s")
         lim = cls(margin_diver_m=m["diver_m"], margin_depth_m=m["depth_m"], margin_tether_m=m["tether_m"],
-                  torque_fraction=m["torque_fraction"], brake_time_s=m["brake_time_s"], caution_m=m["caution_m"],
+                  torque_fraction=m["torque_fraction"], torque_reached=m["torque_reached"], brake_time_s=m["brake_time_s"], caution_m=m["caution_m"],
                   **d.pop("body"), **d.pop("speed"), timeouts=t, **d)
         values = [v for k, v in vars(lim).items() if k != "timeouts"] + list(t.values())
-        if not all(finite(v) and v > 0 for v in values) or lim.torque_fraction > 1:
+        if not all(finite(v) and v > 0 for v in values) or max(lim.torque_fraction, lim.torque_reached) > 1:
             raise ValueError("safety limits must be positive numbers")
         if lim.diver_min_distance_m < 2.0:
             raise ValueError("the user's rule: at least 2 m from divers")
@@ -144,7 +145,8 @@ class SafetyLayer:
         except Exception:
             pose_ok = False
         if self.stops >= 2:
-            return SafeCommand("thrusters_off", thrusters_on=False, reasons=("second_stop",))
+            # Only the thrusters go off. The arm keeps its angle, within the same torque limit: without any torque it swings (run R1).
+            return SafeCommand("thrusters_off", thrusters_on=False, wrist_torque_cap_nm=self._cap(), reasons=("second_stop",))
         if self.stops == 1:
             return self._hold(now, state if pose_ok else None, "stop", ("stop",))
         try:
@@ -179,7 +181,7 @@ class SafetyLayer:
             divers = [d for d in divers if vec_ok(d.pos) and vec_ok(d.vel)]
         torque = abs(state.wrist_torque_nm)
         if torque > lim.wrist_torque_max_nm or self._lasting(
-                "torque", torque >= lim.torque_fraction * lim.wrist_torque_max_nm, now, tmo["torque_hold"]):
+                "torque", torque >= lim.torque_reached * lim.torque_fraction * lim.wrist_torque_max_nm, now, tmo["torque_hold"]):
             self._ask("valve_too_stiff")
 
         cmd_ok = self._command_ok(now, command)

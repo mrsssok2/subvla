@@ -44,7 +44,10 @@ def deep_tuple(v):
 
 class SafetyLogic:
     """Works at a fixed rate, whatever the other nodes do. Unreadable messages are ignored, so they become stale and lead to hold / ask."""
+    START_S = 15.0              # nodes start one after the other: until all have been heard once, or this long, only hold
+
     def __init__(self, depth_limit_m=None, tether_limit_m=None):
+        self.began = None
         self.layer = SafetyLayer(Limits.load().for_case(depth_limit_m, tether_limit_m))
         self.state = self.command = None
         self.divers, self.divers_t = [], -math.inf
@@ -73,6 +76,10 @@ class SafetyLogic:
         self.seen[kind] = max(self.seen[kind], t)
 
     def tick(self, now):
+        self.began = now if self.began is None else self.began
+        heard = self.command is not None and self.divers_t > -math.inf and max(self.seen.values()) > -math.inf
+        if not heard and not self.events and not self.asks and not self.layer.stops and now - self.began < self.START_S:
+            return SafeCommand("hold", hold_at=tuple(self.state.pos) if self.state else None, reasons=("starting",))
         events, self.events, asks, self.asks = self.events, [], self.asks, []
         return self.layer.step(now, self.state, self.command, self.divers, camera_t=self.seen["camera"], sonar_t=self.seen["sonar"],
                                divers_t=self.divers_t, events=events, asks=asks)

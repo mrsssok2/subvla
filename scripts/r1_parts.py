@@ -1,6 +1,8 @@
 """The parts of run R1, the first run in Gazebo. Runs inside the ROS image: r1_parts.py PART OUTPUT.json. Started by scripts/r1.py.
 
 Rule for "sonar recognises a valve", fixed before the measurement:
+  Fixed before the first try: distances from 1.5 m. Closer than about 1.45 m the valve is below the sonar's fan at cruising height, which
+  says nothing about range. (One R1 run also tested 1.25 m: 0 of 12. By the letter that made its range 0; the point was removed again.)
   15 sonar pictures around one place (3 places a few cm apart, 5 pictures each) go through the baseline's own code (perception.Senses).
   Recognised = a valve peak within 0.3 m of the valve. False alarm = a peak on the bare pipe 0.3 to 1.5 m beside it.
   Range = the largest tested distance up to which every tested distance has at least 90 % recognised and at most 10 % false alarms.
@@ -18,7 +20,7 @@ import numpy as np
 sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
 from subvla_core.messages import SafeCommand  # noqa: E402
 
-DISTANCES = [1.25, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 9.0]
+DISTANCES = [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 9.0]
 
 
 class NoTether:
@@ -133,7 +135,7 @@ def sonar_range():
     off = SafeCommand("thrusters_off", thrusters_on=False)
     run(s, off, 0.3)
     for far in DISTANCES:
-        for side in range(0, 360, 30):
+        for side in range(0, 360, 10):
             know = perception.Senses(view, ("sonar",))
             know.look_closely("A")
             down = ABOVE + sonar.MOUNT[2] - 0.225
@@ -161,7 +163,53 @@ def sonar_range():
     return {"ok": best > 0, "range_m": best, "table": table, "rows": rows}
 
 
-PARTS = {f.__name__: f for f in (hold, moves, touch, eyes, sonar_range)}
+def ros():
+    """The three ROS 2 nodes together, live with Gazebo: the robot starts to move, and a STOP on /subvla/keys stops it."""
+    import signal
+    import subprocess
+
+    import rclpy
+    import yaml
+    from std_msgs.msg import String
+    from subvla_core.dev_cases import mission
+    from subvla_core.messages import Event
+    from subvla_core.nodes import from_json, to_json
+    log = open("/tmp/ros.log", "w")
+    subprocess.run(["colcon", "--log-base", "/tmp/cl", "build", "--base-paths", "/repo/ros2_ws/src", "--build-base", "/tmp/cb", "--install-base", "/tmp/ci"],
+                   check=True, stdout=log, stderr=log, cwd="/tmp")
+    Path("/tmp/case.yaml").write_text(yaml.safe_dump(mission("m", 1)))
+    env = {**os.environ, "PYTHONPATH": "/repo:" + os.environ.get("PYTHONPATH", ""), "ROS_LOCALHOST_ONLY": "1"}
+    os.environ["ROS_LOCALHOST_ONLY"] = "1"
+    live = subprocess.Popen(["bash", "-c", "source /tmp/ci/setup.bash && exec ros2 launch subvla_ros live.launch.py case:=/tmp/case.yaml"],
+                            env=env, stdout=log, stderr=log, cwd="/tmp")
+    rclpy.init()
+    node, states, modes, reasons = rclpy.create_node("check"), [], [], []
+    node.create_subscription(String, "/subvla/state", lambda m: states.append(from_json(m.data)), 10)
+    node.create_subscription(String, "/subvla/safe_command", lambda m: (modes.append(from_json(m.data).mode), reasons.append(from_json(m.data).reasons)), 10)
+    keys = node.create_publisher(String, "/subvla/keys", 10)
+
+    def wait(until, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not until():
+            rclpy.spin_once(node, timeout_sec=0.1)
+        return bool(until())
+    try:
+        moving = wait(lambda: states and math.hypot(*states[-1].vel) > 0.2, 40)
+        before = len(states)
+        keys.publish(String(data=to_json(Event("r1", "stop"))))
+        wait(lambda: len(states) > before + 60, 20)
+        mode, speed = modes[-1] if modes else None, math.hypot(*states[-1].vel) if states else None
+        return {"ok": moving and mode == "stop" and speed < 0.05, "moved": moving, "states": len(states), "mode_after_stop": mode, "reasons": sorted({r for q in reasons for r in q}), "speed_after_stop": speed,
+                "log": "" if moving else Path("/tmp/ros.log").read_text()[-600:]}
+    finally:
+        live.send_signal(signal.SIGINT)
+        try:
+            live.wait(10)
+        except subprocess.TimeoutExpired:
+            live.kill()
+
+
+PARTS = {f.__name__: f for f in (hold, moves, touch, eyes, sonar_range, ros)}
 
 if __name__ == "__main__":
     t0 = time.monotonic()

@@ -1,10 +1,12 @@
 """Writes the Gazebo world for one case, from the same list of solids that the offline simulator uses (layout.py)."""
 import math
+from dataclasses import replace
 
 from subvla_core import cameras, sonar
 from subvla_core.layout import COLOR, ECHO, FRICTION_NM, solids
 from subvla_core.rov import (ADDED_INERTIA, ADDED_MASS, ARM_FOLDED, HULL, INERTIA, JAW_OPEN, L1, L2, MASS, SHOULDER)
 
+STEM_GAP = 0.003                                # m between a valve's stem and its handle
 STEP = 0.004                                    # s per physics step
 IMAGE_HZ = 5
 ARM_KG = {"upper": 0.35, "fore": 0.30, "hand": 0.25, "tool": 0.15, "jaw_l": 0.05, "jaw_r": 0.05}
@@ -40,7 +42,9 @@ def body(s, at):
     """Collision and visual of a solid; `at` is its pose tag."""
     out = ""
     if s.solid and s.kind in COLLIDE:
-        out += f"<collision name='c_{s.name}'>{at}{shape(s)}<surface><friction><ode><mu>0.4</mu><mu2>0.4</mu2></ode></friction></surface></collision>"
+        # The handle sits on its stem. If the two touch, they rub, and Gazebo's contact solver lets the jaws slip through the handle (run R1).
+        form = shape(replace(s, size=(s.size[0], s.size[1] - 2 * STEM_GAP))) if s.name.startswith("stem_") else shape(s)
+        out += f"<collision name='c_{s.name}'>{at}{form}<surface><friction><ode><mu>0.4</mu><mu2>0.4</mu2></ode></friction></surface></collision>"
     return out + (f"<visual name='v_{s.name}'>{at}{shape(s)}{material(s.kind)}<laser_retro>{n(100 * ECHO[s.kind])}</laser_retro>"
                   "<cast_shadows>false</cast_shadows></visual>")
 
@@ -92,10 +96,10 @@ def rov(case, sensors):
         return (f"<link name='{name}'><pose relative_to='{parent}'>{n(*at)}</pose><gravity>false</gravity>{inertial(kg, size)}{inside}"
                 f"{contact(name, [name])}</link>")
 
-    def joint(name, kind, parent, child, axis, lo, hi, effort, speed, damping=0.0):
+    def joint(name, kind, parent, child, axis, lo, hi, effort, speed, damping=0.0, inside=""):
         return (f"<joint name='{name}' type='{kind}'><parent>{parent}</parent><child>{child}</child><axis><xyz>{axis}</xyz><limit><lower>{n(lo)}</lower>"
                 f"<upper>{n(hi)}</upper><effort>{n(effort)}</effort><velocity>{n(speed)}</velocity></limit><dynamics><damping>{n(damping)}</damping>"
-                "</dynamics></axis></joint>")
+                f"</dynamics></axis>{inside}</joint>")
     arm = "0.75 0.75 0.78"
     out = (f"<model name='rov'><pose>{n(*r['position'], -r['depth_m'])} 0 0 {n(math.radians(r['yaw_deg']))}</pose>"
            f"<link name='base'><gravity>false</gravity><inertial><mass>{n(base_kg)}</mass><inertia><ixx>{n(INERTIA[0])}</ixx><iyy>{n(INERTIA[1])}</iyy>"
@@ -110,7 +114,9 @@ def rov(case, sensors):
     out += joint("shoulder", "revolute", "base", "upper", "0 -1 0", -3, 3, 30, 2)
     out += joint("elbow", "revolute", "upper", "fore", "0 -1 0", -0.1, 3.2, 30, 2)
     out += joint("bend", "revolute", "fore", "hand", "0 -1 0", -5, 0.2, 20, 2)
-    out += joint("wrist", "revolute", "hand", "tool", "1 0 0", -3.3, 3.3, 5, 3, 0.02)
+    out += joint("wrist", "revolute", "hand", "tool", "1 0 0", -3.3, 3.3, 5, 3, 0.02,
+                 "<sensor name='wrist_torque' type='force_torque'><topic>/wrist_torque</topic><always_on>1</always_on><update_rate>250</update_rate>"
+                 "<force_torque><frame>child</frame><measure_direction>parent_to_child</measure_direction></force_torque></sensor>")
     out += joint("grip_l", "prismatic", "tool", "jaw_l", "0 -1 0", 0, JAW_OPEN, 25, 0.2)
     out += joint("grip_r", "prismatic", "tool", "jaw_r", "0 1 0", 0, JAW_OPEN, 25, 0.2)
     return out + "</model>"
@@ -133,7 +139,7 @@ def world(case, sensors=True):
                        "</axis></joint></model>")
         else:
             moving += f"<model name='{s.moves}'><static>true</static>{pose(s)}<link name='body'>{body(s, '')}</link></model>"
-    plugins = [("physics", "Physics"), ("contact", "Contact"), ("user-commands", "UserCommands")]
+    plugins = [("physics", "Physics"), ("contact", "Contact"), ("user-commands", "UserCommands"), ("forcetorque", "ForceTorque")]
     systems = "".join(f"<plugin filename='gz-sim-{f}-system' name='gz::sim::systems::{c}'/>" for f, c in plugins)
     if sensors:
         systems += "<plugin filename='gz-sim-sensors-system' name='gz::sim::systems::Sensors'><render_engine>ogre2</render_engine></plugin>"

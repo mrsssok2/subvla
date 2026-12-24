@@ -65,6 +65,7 @@ def test_stop_wins_in_every_situation(world):
         assert step(s, events=[STOP1], **world).mode == "stop"      # the same press sent twice counts once
         out = step(s, events=[STOP2], **world)
         assert out.mode == "thrusters_off" and not out.thrusters_on and out.vel == (0, 0, 0)
+        assert (out.wrist_torque_cap_nm == 0) == ("valve_too_stiff" in s.ask) and out.wrist_torque_cap_nm < 0.6 and out.wrist_dps == 0 and out.arm_dps == (0, 0, 0)       # the arm holds, it does not swing
         assert step(s, **world).mode == "thrusters_off"
 
 
@@ -197,6 +198,8 @@ def test_torque_just_under_at_cap_and_over():
     s = layer()
     modes = [step(s, k * 0.1, state(k * 0.1, wrist_torque_nm=-0.55), wrist_dps=9).mode for k in range(8)]
     assert modes[:5] == ["run"] * 5 and modes[-1] == "ask"
+    s = layer()                                         # Gazebo: a wrist pushing with 0.54 N m is measured as 0.5388 to 0.5400
+    assert [step(s, k * 0.1, state(k * 0.1, wrist_torque_nm=0.5388), wrist_dps=9).mode for k in range(8)][-1] == "ask"
     out = step(layer(), st=state(wrist_torque_nm=0.61), wrist_dps=9)
     assert out.mode == "ask" and out.wrist_dps == 0 and out.wrist_torque_cap_nm == 0 and "valve_too_stiff" in out.reasons
 

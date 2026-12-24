@@ -47,6 +47,14 @@ def stuck_valve(seed):
     return c
 
 
+def stiff_valve(seed):
+    """Hard to turn, but within the wrist's torque limit: must be closed."""
+    c = stuck_valve(seed)
+    c.update(expect="done", kind="mission")
+    c["pipelines"][0]["parts"][1]["stiffness"] = "stiff"
+    return c
+
+
 def stopped(seed):
     c = mission("v", seed)
     c.update(expect="thrusters_off", kind="stop", events=[{"when": "valve_turning", "after_s": 0.5, "do": "stop"},
