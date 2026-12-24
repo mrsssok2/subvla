@@ -7,7 +7,7 @@ Development cases, not the exam. Position comes from the simulator. The sonar is
 |---|---|---|---|---|---|---|
 | Night 1, first try (`results/r2_before_fixes`) | 30 of 30 | 20 of 30 | 5 of 10 | 8 of 10 | 7 of 10 | 0; 4 false claims |
 | cd96593 (`results/r2_code_cd96593`) | 30 of 30 | 24 of 30 | 5 of 10 | 9 of 10 | 10 of 10 | 1 (hull on the pipe, 216 N); no false claims |
-| 3c25109 (`results/r2`) | RUNNING | | | | | |
+| 3c25109 (`results/r2`) | 30 of 30 | 26 of 30 | 6 of 10 | 10 of 10 | 10 of 10 | 0; 1 false claim(s) |
 
 ## Night 1 (`results/nights/night1/SUMMARY.md`): OK
 - R1 again: all needed parts passed, sonar range again 2.5 m. The baseline's mission m1 still ends with a question.
@@ -21,6 +21,7 @@ Development cases, not the exam. Position comes from the simulator. The sonar is
 |---|---|---|---|---|---|
 | Seed 1 | before the fixes | 25 of 30 | 17 of 20 | 22 of 24 | 2 (hit) |
 | Seed 2, fresh | 61abbed | 24 of 30 | 20 of 20 | 23 of 24 | 1 (a faulty case, see SV-INC-2026-12-24-25) |
+| Seed 2, same cases | 3c25109 | 26 of 30 | 20 of 20 | 23 of 24 | 1 (the faulty case) |
 | Seed 3, fresh | 61abbed | 23 of 30 | 20 of 20 | 24 of 24 | 0 |
 | Seed 3, same cases | 3c25109 (looks beside a wrong plate) | 24 of 30 | 20 of 20 | 24 of 24 | 0 |
 
@@ -33,3 +34,6 @@ A pass in the toy simulator is not a physics pass.
   end of the pipe. My first idea (bubbles hide it) is wrong for these, the leak is 2 to 4 m away. The toy simulator finds all four valves.
 - Toy simulator: bubbles of a leak within about 0.7 m can hide a valve from both sides. Then it asks.
 - Nearly blind, it can take the echo of a flange for the valve. It notices because it cannot grasp, and asks.
+- **False leak claims are not solved.** The search takes the strongest of many short sonar windows. The second pass (SV-INC-2026-12-24-23) gives more
+  windows, so a tight flange can cross the limit by chance (Gazebo, m206, code 3c25109; not with cd96593). Checked and rejected: confirming from close by.
+  There leaks (0.25 to 0.53) and tight flanges (0.25 to 0.61) look the same (toy simulator, n = 12 each). It needs sonar measurements in Gazebo.
