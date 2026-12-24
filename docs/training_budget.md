@@ -6,6 +6,9 @@ Everything here is an ESTIMATE until the paid speed test, which needs the user's
 
 **What costs no money:** recording the demos and making the pictures. Both run on this laptop.
 
+**Live price, 2026-12-24 (search only, nothing rented):** the cheapest suitable RTX 4090 boxes cost $0.38 to $0.42 per hour with 60 GB of disk, about ₹32 to
+₹35 (at ₹84 per dollar). Traffic comes on top: ₹3 to ₹20 per rental, very different from box to box. The table below still uses ₹44, so it is on the safe side.
+
 ## Where the hours go
 | Part | Hours | ₹ at 44/h |
 |---|---|---|

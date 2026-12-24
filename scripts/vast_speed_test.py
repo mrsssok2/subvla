@@ -11,8 +11,9 @@ Key: ~/.config/vastai/vast_api_key (written by the user). It is never printed or
 """
 import argparse
 import json
+import os
 import re
-import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -32,6 +33,8 @@ class Stop(Exception):
 
 
 def vast(*args, raw=True, check=True):
+    if not shutil.which("vastai"):
+        raise Stop("the program vastai is missing: python3 -m venv results/tools/vast && results/tools/vast/bin/pip install vastai")
     p = subprocess.run(["vastai", *map(str, args), *(["--raw"] if raw else [])], capture_output=True, text=True, timeout=90)
     if p.returncode and check:
         raise Stop(f"vastai {args[0]} {args[1]}: exit code {p.returncode}")
@@ -46,13 +49,12 @@ def vast(*args, raw=True, check=True):
 
 
 def price(offer, gb):
-    """Dollars per hour with our disk, and dollars once for the traffic."""
+    """Dollars per hour (dph_total holds our disk already, because the search gets --storage), and dollars once for the traffic."""
     hour = offer.get("dph_total", offer.get("dph"))
     if hour is None:
         raise Stop("the offer names no price")
-    disk = max(0.0, DISK - 5) * float(offer.get("storage_cost") or 0) / 720     # the listed price holds 5 GB
     once = gb * float(offer.get("inet_up_cost") or 0) + (gb + 15) * float(offer.get("inet_down_cost") or 0)     # image and packages about 15 GB
-    return float(hour) + disk, once
+    return float(hour), once
 
 
 def plan(offers, gb, rate, limit):
@@ -185,10 +187,11 @@ def main():
     p.add_argument("--sha256", default="")
     p.add_argument("--max-inr", type=float, default=0)
     p.add_argument("--inr-per-usd", type=float, default=84.0, help="about 360 rupees for 4.31 dollars (user)")
-    p.add_argument("--key", type=Path, default=Path.home() / ".ssh/subvla_vast.pub")
+    p.add_argument("--key", type=Path, default=ROOT / "results/tools/vast_key.pub")
     p.add_argument("--out", type=Path, default=ROOT / "results/speed_test")
     p.add_argument("--poll", type=float, default=10)
     a = p.parse_args()
+    os.environ["PATH"] += f":{ROOT / 'results/tools/vast/bin'}"      # own environment for the Vast program: python3 -m venv, pip install vastai
     try:
         if a.what == "offers":
             for o in sorted(vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph"), key=lambda o: price(o, 0.3)[0])[:5]:

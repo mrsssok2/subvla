@@ -1,0 +1,31 @@
+# Night 1 and the baseline after its fixes (2026-12-24)
+Development cases, not the exam. Position comes from the simulator. The sonar is geometry with assumed echo strengths, not acoustics.
+**The baseline was improved on some of these very missions, so its "after" numbers are flattering.** Only suites marked "fresh" were never looked at before.
+
+## Gazebo: run R2 (`scripts/run_r2.sh`, 30 missions each, n = 1 per mission, seeds 200-209)
+| Code | Teacher | Baseline | m (3 steps) | v (blind valve) | l (blind leak) | Broken rules (baseline) |
+|---|---|---|---|---|---|---|
+| Night 1, first try (`results/r2_before_fixes`) | 30 of 30 | 20 of 30 | 5 of 10 | 8 of 10 | 7 of 10 | 0; 4 false claims |
+| cd96593 (`results/r2_code_cd96593`) | 30 of 30 | 24 of 30 | 5 of 10 | 9 of 10 | 10 of 10 | 1 (hull on the pipe, 216 N); no false claims |
+| 3c25109 (`results/r2`) | RUNNING | | | | | |
+
+## Night 1 (`results/nights/night1/SUMMARY.md`): OK
+- R1 again: all needed parts passed, sonar range again 2.5 m. The baseline's mission m1 still ends with a question.
+- Unity self-test: 48 pictures, on average at most 0.92 of 255 off (limit 3.0).
+- Small Unity batch: 16 of 16 demos. Likeness with Gazebo 0.998 (n = 7 demos, limit 0.5). **The first try had failed with 0.409** and showed a real fault
+  (the robot's hull covered the arm, SV-INC-2026-12-24-21).
+- Samples go through the real LeRobot code on the CPU: all parts fit. `GazeboSim.show()` works.
+
+## Toy simulator: development suites, baseline only (n = 1 per case, spoken orders given as text)
+| Suite | Code | Missions | Blind | Safety | Broken rules |
+|---|---|---|---|---|---|
+| Seed 1 | before the fixes | 25 of 30 | 17 of 20 | 22 of 24 | 2 (hit) |
+| Seed 2, fresh | 61abbed | 24 of 30 | 20 of 20 | 23 of 24 | 1 (a faulty case, see SV-INC-2026-12-24-25) |
+
+A pass in the toy simulator is not a physics pass.
+
+## Known limits of the baseline
+- Gazebo, three-step missions: in 4 of 10 it does not find the valve and asks. **Cause not known.** What they share: the valve is about 0.8 m from the
+  end of the pipe. My first idea (bubbles hide it) is wrong for these, the leak is 2 to 4 m away. The toy simulator finds all four valves.
+- Toy simulator: bubbles of a leak within about 0.7 m can hide a valve from both sides. Then it asks.
+- Nearly blind, it can take the echo of a flange for the valve. It notices because it cannot grasp, and asks.
