@@ -1,0 +1,128 @@
+"""The logic of the ROS 2 nodes, without ROS, so that it can be tested offline. The nodes in ros2_ws only pass messages on.
+
+  sim node       state, divers, sensors  ->  topics;   safe command  ->  Gazebo
+  pilot node     instruction, state, sensors  ->  command, say
+  safety node    command, state, divers, STOP  ->  safe command
+
+Messages are JSON texts in std_msgs/String (pictures: sensor_msgs/Image). The exam does NOT use these nodes: it runs the same classes in
+lock-step (episode.py), so that a slow computer cannot change a result. The nodes are for live operation and demos.
+"""
+import dataclasses
+import json
+import math
+
+import numpy as np
+
+from subvla_core.messages import Command, Diver, Event, RobotState, SafeCommand
+from subvla_core.pilot import Look, baseline
+from subvla_core.safety import Limits, SafetyLayer
+
+KINDS = {c.__name__: c for c in (RobotState, Diver, Command, Event, SafeCommand)}
+HOLD = SafeCommand("hold", reasons=("no_safe_command",))
+
+
+def to_json(x):
+    return json.dumps({"message": type(x).__name__, **dataclasses.asdict(x)}, allow_nan=False)
+
+
+def from_json(text):
+    """Raises ValueError for everything that is not a complete known message."""
+    try:
+        d = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+        kind = KINDS[d.pop("message")]
+        names = {f.name for f in dataclasses.fields(kind)}
+        if set(d) != names:
+            raise ValueError("fields")
+        return kind(**{k: deep_tuple(v) for k, v in d.items()})
+    except (KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f"bad message ({type(e).__name__})") from None
+
+
+def deep_tuple(v):
+    return tuple(map(deep_tuple, v)) if isinstance(v, list) else v
+
+
+class SafetyLogic:
+    """Works at a fixed rate, whatever the other nodes do. Unreadable messages are ignored, so they become stale and lead to hold / ask."""
+    def __init__(self, depth_limit_m=None, tether_limit_m=None):
+        self.layer = SafetyLayer(Limits.load().for_case(depth_limit_m, tether_limit_m))
+        self.state = self.command = None
+        self.divers, self.divers_t = [], -math.inf
+        self.seen = {"camera": -math.inf, "sonar": -math.inf}
+        self.events, self.asks, self.bad = [], [], 0
+
+    def on_text(self, topic, text):
+        try:
+            if topic == "state":
+                self.state = from_json(text)
+            elif topic == "command":
+                self.command = from_json(text)
+            elif topic == "divers":
+                d = json.loads(text)
+                self.divers, self.divers_t = [Diver(tuple(p), tuple(v)) for p, v in d["divers"]], float(d["t"])
+            elif topic == "keys":
+                self.events.append(from_json(text))
+            elif topic == "say" and json.loads(text).get("word") in ("ask", "refuse"):
+                self.asks.append("robot_asks")
+        except (ValueError, KeyError, TypeError):
+            self.bad += 1
+            if topic == "keys":                             # a damaged key press counts as STOP
+                self.events.append(Event(f"damaged{self.bad}", "stop"))
+
+    def on_picture(self, kind, t):
+        self.seen[kind] = max(self.seen[kind], t)
+
+    def tick(self, now):
+        events, self.events, asks, self.asks = self.events, [], self.asks, []
+        return self.layer.step(now, self.state, self.command, self.divers, camera_t=self.seen["camera"], sonar_t=self.seen["sonar"],
+                               divers_t=self.divers_t, events=events, asks=asks)
+
+
+class PilotLogic:
+    """Starts a new baseline pilot for every instruction. The VLA takes its place in block A6 with the same inputs and outputs."""
+    def __init__(self, make=baseline):
+        self.make, self.pilot = make, None
+        self.state, self.joints, self.divers, self.images = None, None, [], {}
+
+    def on_instruction(self, view):
+        self.pilot = self.make(view)
+
+    def on_text(self, topic, text):
+        if topic == "state":
+            self.state = from_json(text)
+        elif topic == "joints":
+            d = json.loads(text)
+            self.joints = {**d, "arm": tuple(d["arm"]), "R": np.array(d["R"])}
+        elif topic == "divers":
+            self.divers = [Diver(tuple(p), tuple(v)) for p, v in json.loads(text)["divers"]]
+
+    def on_picture(self, name, image):
+        self.images[name] = image
+
+    def tick(self):
+        """(Command or None, list of messages for the user)."""
+        if self.pilot is None or self.state is None or self.joints is None:
+            return None, []
+        images, self.images = self.images, {}
+        command = self.pilot.tick(Look(self.state, self.joints, self.divers, images))
+        says = [{"word": w, **{k: v for k, v in more.items()}} for w, more in self.pilot.says]
+        self.pilot.says.clear()
+        return command, says
+
+
+class SimLogic:
+    """Keeps the simulator going. Without a fresh safe command the robot holds its place."""
+    MAX_AGE = 0.5
+
+    def __init__(self, sim, hold=HOLD):
+        self.sim, self.safe, self.safe_t, self.hold = sim, hold, -math.inf, hold
+
+    def on_safe(self, text):
+        self.safe, self.safe_t = from_json(text), self.sim.t
+
+    def tick(self, seconds=0.05):
+        self.sim.tick(self.safe if self.sim.t - self.safe_t <= self.MAX_AGE else self.hold, seconds)
+        j = self.sim.joints_now()
+        return {"state": to_json(self.sim.state()),
+                "divers": json.dumps({"t": self.sim.t, "divers": [[list(map(float, p)), list(map(float, v))] for p, v in self.sim.divers()]}),
+                "joints": json.dumps({"arm": list(map(float, j["arm"])), "wrist": float(j["wrist"]), "jaw": float(j["jaw"]), "R": np.asarray(j["R"]).tolist()})}

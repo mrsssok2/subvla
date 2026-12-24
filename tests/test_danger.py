@@ -242,3 +242,13 @@ def test_speed_for_eight_plans():
     times.sort()
     print(f"8 plans of 5 s, largest scene: median {times[10]:.0f} ms, slowest of 20 {times[-1]:.0f} ms")
     assert times[10] < 500     # a loose bound: the machine may be busy
+
+
+@pytest.mark.parametrize("slack,seed", [(10, 1), (10, 3), (20, 2)])
+def test_loose_but_folded_tether_is_not_tight(slack, seed):
+    """Found with the simulated tether in block A5: the solver got stuck at the fold and reported 3 cm missing."""
+    from subvla_core.episode import told_scene
+    c = plan_case("folded")
+    c["tether"]["slack_pct"] = slack
+    scene, plan, _ = told_scene(c, seed)
+    assert Checker().check(scene, [plan])[0].safe

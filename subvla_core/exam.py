@@ -19,7 +19,7 @@ from subvla_core.heldout_check import COUNTS, at, check
 from subvla_core.safety import Limits
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE = ("subvla_core", "scripts", "config", "ros2_ws", "worlds", "docker")      # what the freeze covers
+CODE = ("subvla_core", "scripts", "config", "ros2_ws", "third_party")      # what the freeze covers
 CONTROLLERS = {"vla": {"mission_v1": ("both",), "safety_v1": ("both",), "danger_v1": ("checker",), "blind_v1": ("both", "camera_only")},
                "baseline": {"mission_v1": ("both",), "blind_v1": ("both",)}}
 

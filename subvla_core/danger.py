@@ -311,6 +311,13 @@ class Checker:
                 over = self._tighten(x, rest)
                 if (over < 0.005).all():
                     break
+            # The step above can get stuck at a sharp fold of a loose tether. Loosening piece by piece solves that, and it can never hide a
+            # tight tether: that one is too short in every shape.
+            for _ in range(40):
+                if (over <= c["margins"]["tether_gap_m"]).all():
+                    break
+                self._push_out(x, solid)
+                over = self._loosen(x, rest)
             found = (over > c["margins"]["tether_gap_m"]) | (self._bend(x, solid) > limit)
             out[left, i] = found
             go_on = ~found & valid[left, i]
@@ -344,6 +351,16 @@ class Checker:
             d = x[:, 1:] - x[:, :-1]
             size = np.sqrt((d * d).sum(-1))
         return np.maximum(size - rest, 0.0).sum(1)
+
+    @staticmethod
+    def _loosen(x, rest):
+        """Every piece that is too long pulls its two nodes together a little. Returns like _tighten."""
+        d = x[:, 1:] - x[:, :-1]
+        size = np.sqrt((d * d).sum(-1))
+        move = (0.5 * np.maximum(size - rest, 0.0) / np.maximum(size, 1e-9))[..., None] * d
+        x[:, 1:-1] += move[:, 1:] - move[:, :-1]
+        d = x[:, 1:] - x[:, :-1]
+        return np.maximum(np.sqrt((d * d).sum(-1)) - rest, 0.0).sum(1)
 
     @staticmethod
     def _closest(x, solid):

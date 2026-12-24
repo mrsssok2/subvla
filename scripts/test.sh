@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# All offline tests, one low-priority process per test file, 4 at a time. Exit code 1 if anything fails.
+# All offline tests, low priority, 6 processes at a time (JOBS=2: when another project uses the machine). Exit code 1 if anything fails.
+# Files that fly the simulated robot (SLOW) are split into one process per test, the others run as whole files.
 cd "$(dirname "$0")/.."
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-ls tests/test_*.py | xargs -P 4 -I{} sh -c 'out=$(nice -n 19 .venv/bin/python -m pytest -q --tb=short -p no:cacheprovider {} 2>&1); c=$?; echo "== {}: $(echo "$out" | tail -1)"; [ $c = 0 ] || { echo "$out" | tail -40; exit 1; }'
+SLOW="tests/test_baseline.py tests/test_pilot.py tests/test_nodes.py"
+ids=$(.venv/bin/python -m pytest --collect-only -q -p no:cacheprovider $SLOW 2>&1) || { echo "$ids" | tail -30; exit 1; }
+{ echo "$ids" | grep '::'; for f in tests/test_*.py; do case " $SLOW " in *" $f "*) ;; *) echo "$f";; esac; done; } |
+  xargs -d '\n' -P "${JOBS:-6}" -I{} sh -c 's=$(date +%s); out=$(nice -n 19 .venv/bin/python -m pytest -q --tb=short -p no:cacheprovider "$1" 2>&1); c=$?
+    echo "== $1: $(echo "$out" | tail -1) [$(($(date +%s) - s)) s]"; [ $c = 0 ] || { echo "$out" | tail -40; exit 1; }' _ {}

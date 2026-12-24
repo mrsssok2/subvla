@@ -4,3 +4,6 @@ __pycache__/
 /results/
 /models/
 .env
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
