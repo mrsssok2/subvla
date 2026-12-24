@@ -6,6 +6,8 @@ can be started again after a stop (it continues) and leaves a `SUMMARY.md`. **St
 |---|---|---|
 | Night 1: does everything work together? | `scripts/run_night.sh night1` | `results/nights/night1/SUMMARY.md`, `results/r2/SUMMARY.md`, look at `results/samples/unity/sheet.jpg` |
 | Night 2: all demonstrations and pictures | `scripts/run_night.sh night2` | `results/nights/night2/SUMMARY.md`, look at `results/demos/unity/sheet.jpg` |
+| Check the demos before paying for anything | `.venv/bin/python scripts/check_demos.py results/demos` | it must end with OK; look at every NOTE |
+| Paid speed test (approved: at most ₹45) | `vla_box.py pack results/demos --limit 40`, then `scripts/vast_speed_test.py run --max-inr 45 --sha256 ...` | `results/speed_test/speed_test.json`; the box is deleted by itself, `vast_speed_test.py clean` checks it |
 | Pack for the box (needs all code committed) | `.venv/bin/python scripts/vla_box.py pack results/demos` (`--unity` with `SUBVLA_FLAGS=unity_images`) | prints sha256 and the commands for the box |
 | **Your OK with the live price**, then rent, upload, speed test | on the box: `python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour PRICE --max-inr LIMIT --pilot` | its projected cost |
 | **Your OK again**, then training | the same without `--pilot` | `runs/SUMMARY.md` on the box. **Delete the box by hand** |
