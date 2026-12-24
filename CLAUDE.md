@@ -87,4 +87,8 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-24: **A8 done:** `docs/runbook.md`, night chains (`scripts/run_night.sh`), development suites and rehearsal (`scripts/run_dev.sh`).
 - User 2026-12-24, for the hours without them: CPU work and Gazebo/GPU dev runs under the lock are approved. NOT: Vast spending, freeze, held-out exam,
   rule or threshold changes, push, deleting data. Small decisions go to `docs/decisions_log.md`, the result to `docs/status_for_mahadev.md`.
+- 2026-12-24: **Night 1 passed** (Gazebo, Unity, real training code). R2 in Gazebo: teacher 30 of 30, baseline 26 of 30. Baseline and pilot faults:
+  SV-INC-2026-12-24-18 to 26. Results and open weaknesses: `docs/results/2026-12-24_night1_and_baseline.md`.
+- User 2026-12-24: paid Vast speed test approved, **at most ₹45**, only after the demos are recorded and checked (`scripts/vast_speed_test.py`), box deleted right
+  after. The full training is NOT approved. Full Unity rendering of all demos: not approved yet (only the small batch).
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
