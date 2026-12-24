@@ -1,5 +1,8 @@
 # Training for under ₹300
-Everything here is an ESTIMATE until the paid speed test, which needs the user's yes first. **Nothing has been spent.**
+**Measured, 2026-12-24 (20:44 UTC):** RTX 4090, Washington, US: **0.893 s per step** (one test of 100 steps). A box in South Korea: 0.986 s. Spent before this run: ₹40.9 (Vast's own
+charges, 6 boxes, at ₹84 per dollar). The program chose **2 x 9,500 steps**, about 5.5 h, within the approved ₹250 for everything (user, 2026-12-24).
+
+The rest of this page is the older ESTIMATE from before the measurement.
 
 **What we have:** credit $4.31, about ₹360 (user, 2026-12-24). ₹60 stay spare, so ₹300 in total. An RTX 4090 cost about ₹44/h (median price of
 2026-12-13; the live price is asked again). That is at most **6.8 hours** of box time for everything.
@@ -34,4 +37,4 @@ If fewer than 6,000 fit, take A and say openly that the sonar's benefit was not 
 - One failed run uses up the money. So everything that can fail is tested for free first: the data, the conversion and the program's start (`check_vla_image.py`).
 - Nobody can add a retry later without new credit. The scripted baseline does not depend on this money.
 
-**The user's OKs:** (1) Speed test: yes, at most ₹45, once the demos are recorded and checked (2026-12-24). (2) Still open: After it: OK for the training with the measured cost?
+**The user's OKs:** (1) Speed test: yes, at most ₹45, once the demos are recorded and checked (2026-12-24). (2) Full training: yes, at most ₹250 for everything spent on Vast (2026-12-24).

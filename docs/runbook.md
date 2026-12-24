@@ -10,7 +10,7 @@ can be started again after a stop (it continues) and leaves a `SUMMARY.md`. **St
 | Paid speed test (approved: at most ₹45) | `vla_box.py pack results/demos --limit 40`, then `scripts/vast_speed_test.py run --max-inr 45 --sha256 ...` | `results/speed_test/speed_test.json`; the box is deleted by itself, `vast_speed_test.py clean` checks it |
 | Pack for the box (needs all code committed) | `.venv/bin/python scripts/vla_box.py pack results/demos` (`--unity` with `SUBVLA_FLAGS=unity_images`) | prints sha256 and the commands for the box |
 | **Your OK with the live price**, then rent, upload, speed test | on the box: `python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour PRICE --max-inr LIMIT --pilot` | its projected cost |
-| **Your OK again**, then training | the same without `--pilot` | `runs/SUMMARY.md` on the box. **Delete the box by hand** |
+| Full training on Vast (approved: at most ₹250 for everything), from the main folder | `scripts/vast_train.py pack results/dataset`, `plan` (free), then `run --max-total-inr 250`; after a dead box `run --max-total-inr 250 --resume` | `results/training/SUMMARY.md`, small checkpoints in `results/training/light/`; the box is deleted by itself. The laptop must stay on and awake, with a VPN that opens high ports |
 | Unpack the model | `.venv/bin/python scripts/vla_box.py unpack FILE SHA256`, then enter the path in `config/exam.yaml` | |
 | Night 3: rehearsal on development cases | `scripts/run_night.sh night3` | `results/dev/vla/DEV_SUMMARY.md`, `results/dev/baseline/DEV_SUMMARY.md` |
 | **Your OK**, then the freeze | `.venv/bin/python scripts/exam.py freeze --user-ok "your words"`, commit `docs/exam/freeze.json` | |
