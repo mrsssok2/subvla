@@ -10,6 +10,7 @@ The upload is a small share of the demos: the speed per step does not depend on 
 Key: ~/.config/vastai/vast_api_key (written by the user). It is never printed or uploaded.
 """
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -37,7 +38,10 @@ class Stop(Exception):
 def vast(*args, raw=True, check=True):
     if not shutil.which("vastai"):
         raise Stop("the program vastai is missing: python3 -m venv results/tools/vast && results/tools/vast/bin/pip install vastai")
-    p = subprocess.run(["vastai", *map(str, args), *(["--raw"] if raw else [])], capture_output=True, text=True, timeout=90)
+    args = list(args)
+    if raw:
+        args.insert(args.index("--args") if "--args" in args else len(args), "--raw")        # everything after --args goes into the box
+    p = subprocess.run(["vastai", *map(str, args)], capture_output=True, text=True, timeout=90)
     if p.returncode and check:
         raise Stop(f"vastai {args[0]} {args[1]}: exit code {p.returncode}")
     if not raw:
@@ -105,9 +109,9 @@ def note_paid(out, ident, inr):
     f.write_text(json.dumps([*(json.loads(f.read_text()) if f.exists() else []), {"box": ident, "inr": inr}], indent=1))
 
 
-def login(ident, a, info, wait=240, load=900):
-    """Waits for the box and logs in. Running but no login for 4 minutes: give up, that costs money (SV-INC-2026-12-24-29). Loading costs nothing."""
-    key, t0, running = a.key.read_text().strip(), time.time(), None
+def login(ident, a, info, wait=480, load=900):
+    """Waits for the box and logs in. Running but no login for 8 minutes (it installs the login service first): give up, that costs money (SV-INC-2026-12-24-29). Loading costs nothing."""
+    t0, running = time.time(), None
     while True:
         state = vast("show", "instance", ident, check=False) or {}
         info["status"] = f"{state.get('actual_status')}: {str(state.get('status_msg'))[:200]}"
@@ -115,7 +119,6 @@ def login(ident, a, info, wait=240, load=900):
             if running is None:
                 running = time.time()
                 info["load_minutes"] = round((running - t0) / 60, 1)
-                info["attach"] = vast("attach", "ssh", ident, key, raw=False, check=False).strip()[:200]      # again: while loading it may not count
             info["login"] = []
             for who, port in addresses(state):
                 try:
@@ -133,11 +136,18 @@ def login(ident, a, info, wait=240, load=900):
         time.sleep(a.poll)
 
 
-def clock_command(minutes, key=""):
-    """Runs inside the box from its start: deletes the box by itself. Documented by Vast (CONTAINER_ID, CONTAINER_API_KEY)."""
-    return (f"mkdir -p /root/.ssh && echo '{key}' >> /root/.ssh/authorized_keys && chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys; "
-            "env | grep ^CONTAINER_ >> /etc/environment; (pip install -q vastai; sleep " + str(int(minutes * 60)) +
-            "; while true; do vastai destroy instance $CONTAINER_ID --api-key $CONTAINER_API_KEY -y; sleep 30; done) >/root/clock.log 2>&1 &")
+def start_command(minutes, key):
+    """What the box runs from its start, as our own program (not Vast's SSH mode: the PyTorch image has no login service, SV-INC-2026-12-24-30).
+    First the clock that deletes the box by itself (CONTAINER_ID and CONTAINER_API_KEY come from Vast), then our login service. All output lands in `vastai logs`."""
+    script = f"""
+(export PATH=/opt/conda/bin:$PATH; sleep {int(minutes * 60)}; pip install -q vastai; while true; do vastai destroy instance $CONTAINER_ID --api-key $CONTAINER_API_KEY -y; sleep 30; done) >/dev/null 2>&1 &
+export DEBIAN_FRONTEND=noninteractive
+mkdir -p /root/.ssh /run/sshd /workspace; echo '{key}' >> /root/.ssh/authorized_keys; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys; chown -R root:root /root/.ssh
+for i in 1 2 3 4; do echo "SUBVLA packages, try $i"; [ -x /usr/sbin/sshd ] || (apt-get update -qq && apt-get install -y -qq --no-install-recommends openssh-server) 2>&1 | tail -3; [ -x /usr/sbin/sshd ] && break; sleep 5; done
+ssh-keygen -A; echo "SUBVLA login service starts"
+/usr/sbin/sshd -D -e -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password; echo "SUBVLA login service ended: $?"; sleep infinity
+"""
+    return f"echo {base64.b64encode(script.encode()).decode()} | base64 -d | bash"
 
 
 def addresses(state):
@@ -180,7 +190,8 @@ def run(a):
     t0, ident, info = time.time(), None, {**p, "result": "NOT COMPLETE", "max_inr": a.max_inr}
     left = lambda: p["minutes"] * 60 - (time.time() - t0)
     try:
-        made = vast("create", "instance", p["offer"], "--image", IMAGE, "--disk", DISK, "--ssh", "--direct", "--label", LABEL, "--onstart-cmd", clock_command(p["minutes"] + 3, a.key.read_text().strip()))
+        made = vast("create", "instance", p["offer"], "--image", IMAGE, "--disk", DISK, "--label", LABEL, "--env", "-p 22:22", "--cancel-unavail",
+                    "--entrypoint", "bash", "--args", "-c", start_command(p["minutes"] + 3, a.key.read_text().strip()))
         ident = made["new_contract"]
         print(f"box {ident} rented", flush=True)
         key = ["-i", str(a.key.with_suffix(""))]
@@ -211,6 +222,11 @@ def run(a):
     except KeyboardInterrupt:
         info["result"] = "STOPPED by the user"
     finally:
+        if ident is not None and info["result"] != "OK":
+            try:                                # free, and the only way to see what went wrong inside
+                (a.out / f"box_{ident}.log").write_text(vast("logs", ident, "--tail", 300, raw=False, check=False))
+            except (Stop, subprocess.TimeoutExpired):
+                pass
         boxes = [ident] if ident is not None else ours(vast("show", "instances", check=False) or [])
         info["deleted"] = all([delete(i) for i in boxes])
         info["minutes_rented"] = round((time.time() - t0) / 60, 1)

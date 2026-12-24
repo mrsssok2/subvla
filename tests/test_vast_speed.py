@@ -12,19 +12,21 @@ from tests.test_vla_runs import script
 V = script("vast_speed_test")
 FAKE = '''#!{py}
 import json, os, sys
-d = os.environ["FAKE_DIR"]; a = [x for x in sys.argv[1:] if x != "--raw"]; f = d + "/boxes.json"; mode = os.environ.get("FAKE_MODE", "")
+d = os.environ["FAKE_DIR"]; assert "--args" not in sys.argv or "--raw" in sys.argv[:sys.argv.index("--args")]; a = [x for x in sys.argv[1:] if x != "--raw"]; f = d + "/boxes.json"; mode = os.environ.get("FAKE_MODE", "")
 boxes = json.load(open(f)) if os.path.exists(f) else []
 open(d + "/calls.txt", "a").write(" ".join(a[:3]) + "\\n")
 if a[:2] == ["search", "offers"]:
     print(json.dumps([{{"id": 1, "dph_total": 0.9, "gpu_name": "RTX 4090"}}, {{"id": 2, "dph_total": 0.45, "storage_cost": 0.2, "inet_down_cost": 0.002, "gpu_name": "RTX 4090"}}]))
 elif a[:2] == ["create", "instance"]:
-    boxes.append({{"id": 77, "label": a[a.index("--label") + 1], "offer": a[2], "clock": a[a.index("--onstart-cmd") + 1], "actual_status": "running", "public_ipaddr": "1.2.3.4", "ports": {{"22/tcp": [{{"HostPort": "4567"}}]}}, "ssh_host": "ssh1.vast.ai", "ssh_port": 1234}})
+    boxes.append({{"id": 77, "label": a[a.index("--label") + 1], "offer": a[2], "start": a[a.index("--args"):], "actual_status": "running", "public_ipaddr": "1.2.3.4", "ports": {{"22/tcp": [{{"HostPort": "4567"}}]}}, "ssh_host": "ssh1.vast.ai", "ssh_port": 1234}})
     json.dump(boxes, open(f, "w"))
     print("garbage" if mode == "bad_reply" else json.dumps({{"success": True, "new_contract": 77}}))
 elif a[:2] == ["show", "instances"]:
     print(json.dumps(boxes))
 elif a[:2] == ["show", "instance"]:
     print(json.dumps(boxes[-1]))
+elif a[0] == "logs":
+    print("what the box printed")
 elif a[:2] == ["destroy", "instance"]:
     n = d + "/tries"; k = int(open(n).read()) + 1 if os.path.exists(n) else 1; open(n, "w").write(str(k))
     if mode != "stubborn" and (mode != "slow_delete" or k >= 3):
@@ -108,12 +110,8 @@ def test_a_box_that_refuses_the_login_is_given_back_soon_and_says_why(world, mon
     monkeypatch.setattr(V.time, "time", lambda: t[0])
     monkeypatch.setattr(V.time, "sleep", lambda s: t.__setitem__(0, t[0] + 10))
     code, info, boxes = go(world, monkeypatch, "no_login")
-    assert code == 1 and boxes == [] and "login" in info["result"] and "Permission denied" in info["login"][0] and info["minutes_rented"] < 6
-
-
-def test_the_box_gets_our_key_from_its_own_start_command():
-    c = V.clock_command(50, "ssh-ed25519 AAAA test")
-    assert subprocess.run(["bash", "-n", "-c", c]).returncode == 0 and "echo 'ssh-ed25519 AAAA test' >> /root/.ssh/authorized_keys" in c
+    assert code == 1 and boxes == [] and "login" in info["result"] and "Permission denied" in info["login"][0] and info["minutes_rented"] < 11
+    assert "what the box printed" in (world / "out/box_77.log").read_text()
 
 
 def test_addresses():
@@ -157,6 +155,10 @@ def test_time_and_money():
     assert r["left_inr"] == 270 and [x["fits"] for x in r["rows"]] == [True, True, True, True, True, True, False, False]
 
 
-def test_the_clock_inside_the_box_is_a_valid_command():
-    c = V.clock_command(50)
-    assert subprocess.run(["bash", "-n", "-c", c]).returncode == 0 and "sleep 3000" in c and "destroy instance $CONTAINER_ID" in c
+def test_the_start_command_of_the_box():
+    """The clock starts before anything that can fail; the login service is ours; only our key gets in."""
+    c = V.start_command(50, "ssh-ed25519 AAAA test")
+    text = subprocess.run(["bash", "-c", c.replace("| bash", "| cat")], capture_output=True, text=True).stdout
+    assert len(c) < 4000 and subprocess.run(["bash", "-n", "-c", text]).returncode == 0
+    assert text.index("sleep 3000") < text.index("destroy instance $CONTAINER_ID") < text.index("apt-get") < text.index("/usr/sbin/sshd -D")
+    assert "echo 'ssh-ed25519 AAAA test' >> /root/.ssh/authorized_keys" in text and "PasswordAuthentication=no" in text and "set -x" not in text

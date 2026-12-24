@@ -157,12 +157,20 @@ def test_a_box_without_a_compiler_gets_one_before_lerobot(box, monkeypatch, gcc)
     """evdev (LeRobot -> pynput -> evdev) has to be compiled; the PyTorch runtime image has no gcc."""
     b = FakeBox(box)
     (b.up / "MANIFEST.json").write_text("{}")
-    monkeypatch.setattr(X.shutil, "which", lambda name: gcc)
+    monkeypatch.setattr(X.shutil, "which", lambda name: gcc if name == "gcc" else "/usr/bin/" + name)
     monkeypatch.setattr(X.shutil, "disk_usage", lambda p: Namespace(free=60e9))
     monkeypatch.setattr(X.subprocess, "run", lambda cmd, **k: Namespace(returncode=1, stdout="RTX 4090, 24564\n"))
     b.must = lambda cmd, log, what: b.did.append(" ".join(cmd))
     X.Box.check(b)
     assert ["gcc" in c for c in b.did] == ([False] if gcc else [True, False]) and "lerobot[smolvla]==" in b.did[-1]
+
+
+def test_a_box_without_a_gpu_says_so(box, monkeypatch):
+    b = FakeBox(box)
+    (b.up / "MANIFEST.json").write_text("{}")
+    monkeypatch.setattr(X.shutil, "which", lambda name: None)
+    with pytest.raises(X.Stop, match="needs a GPU"):
+        X.Box.check(b)
 
 
 def test_the_real_runner_ends_its_program_at_the_limit(box):

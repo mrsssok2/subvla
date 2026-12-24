@@ -169,7 +169,7 @@ class Box:
         for f, h in want.items():
             if sha(self.up / f) != h:
                 raise Stop(f"{f} is damaged")
-        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True).stdout.splitlines()
+        out = shutil.which("nvidia-smi") and subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True).stdout.splitlines()
         if not out or int(out[0].split(",")[1]) < 20000:
             raise Stop(f"needs a GPU with at least 20 GB, found: {out or 'none'}")
         if shutil.disk_usage(self.here).free < 30e9:
