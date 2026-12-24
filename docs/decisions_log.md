@@ -21,3 +21,6 @@ right after it. Report the measured speed and the projected cost of the full run
 exam suite stays as it is. Claude did not open or run anything on `heldout/`.
 
 **User, 2026-12-24:** Unity pictures for all training demos: yes, under the lock, after the demo recording is finished, not at the same time.
+
+**2026-12-24, check of the demos (own check, no approved threshold):** the limit "60 % empty sonar pictures" now counts only pictures taken close to a pipe (under 2 m
+above, 1 m beside). Reason: `find_leak_0181` starts 7.7 m above the pipe and is empty on the way down, rightly. The demo stays in; the 60 % did not change.

@@ -37,7 +37,14 @@ def test_good_demos_pass_and_missing_ones_do_not(recorded):
     assert any("same world twice" in x for x in C.judge([*rows, rows[0]], train, val, {})[0])
 
 
-@pytest.mark.parametrize("harm,why", [("nan", "not a number"), ("gap", "0.2 s apart"), ("fast", "over 0.5"), ("zip", "cannot be read"), ("dark", "sonar pictures are empty")])
+def test_coming_down_from_far_above_is_not_a_dark_sonar():
+    """find_leak_0181 (Gazebo): starts 7.7 m above the pipe, 62 % of all its sonar pictures are empty, rightly."""
+    case = {"pipelines": [{"points": [[0, 0], [10, 0]], "depth_m": 10.0}]}
+    assert not C.near_pipe(case, [5, 0, -2.3]) and not C.near_pipe(case, [5, 3, -9])
+    assert C.near_pipe(case, [5, 0.2, -9])
+
+
+@pytest.mark.parametrize("harm,why", [("nan", "not a number"), ("gap", "0.2 s apart"), ("fast", "over 0.5"), ("zip", "cannot be read"), ("dark", "empty close to a pipe")])
 def test_every_kind_of_damage_is_found(recorded, tmp_path, monkeypatch, harm, why):
     d = tmp_path / "close_valve_9999"
     shutil.copytree(next((recorded / "demos").iterdir()), d)

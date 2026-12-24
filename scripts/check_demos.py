@@ -19,11 +19,17 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from subvla_core.heldout_check import pt_seg, segs  # noqa: E402
 from subvla_core.recorder import read_pictures  # noqa: E402
 from subvla_core.vla_io import ACTION, STATE  # noqa: E402
 
 N_STATE, N_ACTION = (x if isinstance(x, int) else len(x) for x in (STATE, ACTION))
 WANT = {"follow_pipeline": 150, "find_leak": 150, "close_valve": 150}        # docs/plan.md: at least 450 of 600
+
+
+def near_pipe(case, pos):
+    """The sonar can see a pipe only from close by: under 2 m above it and 1 m beside it. While the robot comes down from far above, the picture is empty."""
+    return any(pos[2] + p["depth_m"] < 2 and pt_seg(pos[:2], a, b) < 1 for p in case["pipelines"] for a, b in segs(p["points"]))
 
 
 def one(folder):
@@ -49,15 +55,19 @@ def one(folder):
             if f.testzip() or len(f.namelist()) < 3 * len(t):
                 out["faults"].append("pictures missing or damaged")
         # Empty sonar pictures are normal before the robot has turned to the pipe and at the pipe's end, where it looks into open water.
-        look, empty = range(0, len(t), 8), 0
+        look, empty, near, near_empty = range(0, len(t), 8), 0, 0, 0
         for i in look:
             p = {k: np.asarray(v) for k, v in read_pictures(z, i).items()}
-            empty += p["sonar"].max() == 0
+            dark, close = p["sonar"].max() == 0, near_pipe(d["case"], d["frames"][i]["pos"])
+            empty, near, near_empty = empty + dark, near + close, near_empty + (dark and close)
             if len(p) != 3:
                 out["faults"].append("not three pictures")
         out["empty"] = empty / len(look)
-        if out["empty"] > 0.6:
-            out["faults"].append(f"{out['empty']:.0%} of the sonar pictures are empty")
+        out["near_empty"] = near_empty / max(near, 1)
+        if not near:
+            out["faults"].append("never close to a pipe")
+        elif out["near_empty"] > 0.6:
+            out["faults"].append(f"{out['near_empty']:.0%} of the sonar pictures are empty close to a pipe")
     except Exception as e:
         out["faults"].append(f"cannot be read ({type(e).__name__})")
     return out
@@ -90,7 +100,7 @@ def judge(rows, train, val, want):
     if not 0.1 < blind < 0.7:
         notes.append(f"{blind:.0%} of the demos are nearly blind (under 1 m)")
     return faults, notes, {"demos": len(good), "by_skill": dict(skills), "frames": n, "hours": round(n / 5 / 3600, 2), "nearly_blind": round(blind, 2),
-                           "visibility_m": [round(min(vis), 2), round(max(vis), 2)], "orders": len({r["text"] for r in good}), "sonar_empty": round(float(np.mean([r["empty"] for r in good])), 3), "bumped": round(sum(r["bumped"] for r in good) / len(good), 2),
+                           "visibility_m": [round(min(vis), 2), round(max(vis), 2)], "orders": len({r["text"] for r in good}), "sonar_empty": round(float(np.mean([r["empty"] for r in good])), 3), "sonar_empty_near_pipe": round(float(np.mean([r["near_empty"] for r in good])), 3), "bumped": round(sum(r["bumped"] for r in good) / len(good), 2),
                            "action_spread": [round(float(x), 3) for x in spread], "train": len(train), "val": len(val)}
 
 
