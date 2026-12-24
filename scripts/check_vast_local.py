@@ -33,6 +33,8 @@ elif a[:2] == ["create", "instance"]:
         print(sh("exec", name, "bash", "-c", ". /root/.bashrc; python3 -m pip uninstall -y lerobot evdev").stdout[-200:], file=sys.stderr)
     print(json.dumps({{"success": r.returncode == 0, "new_contract": 1}}) if r.returncode == 0 else r.stderr)
 elif a[:2] in (["show", "instances"], ["show", "instance"]):
+    if os.path.exists(d + "/hang"):             # no internet: Vast does not answer either
+        os.remove(d + "/hang"); __import__("time").sleep(200)
     r = sh("inspect", name)
     rows = [{{"id": 1, "label": "subvla-speed-test", "actual_status": x["State"]["Status"], "public_ipaddr": "127.0.0.1", "ports": x["NetworkSettings"]["Ports"]}} for x in json.loads(r.stdout or "[]")]
     print(json.dumps(rows if a[1] == "instances" else (rows or [{{}}])[0]))
@@ -74,6 +76,7 @@ def rehearse_training(t, env):
                 time.sleep(2)
                 state = inside("cat /workspace/subvla/runs/state.json").stdout
                 if part == "first box" and not cut and '"step": 3' in state:
+                    (t / "hang").touch()
                     cut = bool(inside(CUT))
                 if part == "first box" and '"model": "camera_only"' in state and '"step": 5' in state:
                     subprocess.run(["docker", "rm", "-f", "subvla_pretend_box"], capture_output=True)

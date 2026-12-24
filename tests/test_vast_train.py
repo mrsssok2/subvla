@@ -75,6 +75,17 @@ def test_a_dropped_vpn_keeps_the_box_but_never_over_the_cap(monkeypatch):
     assert "C:" in T.silent(0, 10, True, 5000)
 
 
+def test_no_answer_from_vast_is_not_a_missing_box(monkeypatch):
+    """Box 67801280: without the VPN a question to Vast hung for 90 s, and the program deleted a healthy box."""
+    def hangs(*a, **k):
+        raise T.subprocess.TimeoutExpired("vastai", 90)
+    monkeypatch.setattr(T.V, "vast", hangs)
+    assert T.missing(77, 2) == 0
+    for rows, n in ((None, 0), ([], 3), ([{"id": 77, "actual_status": "running"}], 0), ([{"id": 77, "actual_status": "exited"}], 3)):
+        monkeypatch.setattr(T.V, "vast", lambda *a, rows=rows, **k: rows)
+        assert T.missing(77, 2) == n
+
+
 def test_a_slow_line_still_brings_checkpoints_home(tmp_path):
     """0.38 MB/s over the VPN: a checkpoint needs 9 minutes, a new one comes every 5."""
     assert T.which([300, 600, 900], {600}, 9000) == 600 and T.which([300, 600, 900], set(), 9000) == 900

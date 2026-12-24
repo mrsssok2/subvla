@@ -54,6 +54,15 @@ def choose(seconds, hours):
     return None if fit < FEWEST else min(fit, MOST)
 
 
+def missing(ident, before):
+    """How many times in a row Vast's own list says that the box does not run. No answer from Vast (no internet here) says nothing about the box."""
+    try:
+        rows = V.vast("show", "instances", check=False)
+    except (V.Stop, subprocess.TimeoutExpired, OSError):
+        return 0
+    return before + 1 if isinstance(rows, list) and not any(r["id"] == ident and r.get("actual_status") == "running" for r in rows) else 0
+
+
 def silent(gone, waited, measured, left_s):
     """Why the box must go although it does not answer, or None: keep it, the training goes on in there and we connect again. The money cap always counts."""
     if gone >= 3:
@@ -239,8 +248,7 @@ def run(a):
             text = link.ask("cat /workspace/subvla/runs/state.json 2>/dev/null; true")
             if text is None:
                 info["lost_connections"] = info.get("lost_connections", 0) + 1
-                box = V.vast("show", "instances", check=False)
-                gone = gone + 1 if isinstance(box, list) and not any(r["id"] == ident and r.get("actual_status") == "running" for r in box) else 0
+                gone = missing(ident, gone)
                 if why := silent(gone, time.time() - seen, told is not None, left()):
                     raise V.Stop(why)
                 if time.time() - said > 120:
@@ -248,7 +256,11 @@ def run(a):
                     print(time.strftime("%H:%M:%S"), f"no contact for {(time.time() - seen) / 60:.0f} min (VPN?). The box is kept, trying again", flush=True)
                 time.sleep(a.poll)
                 continue
-            gone, seen, state = 0, time.time(), json.loads(text) if text else {}
+            try:
+                state = json.loads(text) if text else {}
+            except ValueError:                  # cut off in the middle
+                continue
+            gone, seen = 0, time.time()
             if state != info.get("state"):
                 info["state"] = state
                 print(time.strftime("%H:%M:%S"), {k: v for k, v in state.items() if k != "at"}, flush=True)
