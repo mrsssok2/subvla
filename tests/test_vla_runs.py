@@ -235,3 +235,17 @@ def test_backend_gives_the_worker_only_what_was_heard(monkeypatch, tmp_path):
     finally:
         b.close()
     assert "heard" not in sent[0] and sent[1]["heard"]["text"] == "heard"
+
+
+def test_the_speed_test_tells_what_fits(box):
+    b = FakeBox(box, max_inr=300.0, pilot=True)
+    assert b.go() == 0
+    one, two = b.info["steps_that_fit"].values()
+    s, rest = b.info["seconds_per_step"], 300.0 - b.info["spent_inr_by_time"]
+    for n, steps in ((1, one), (2, two)):
+        cost = n * (steps * s * 1.05 / 3600 + X.PACK_H) * 44
+        assert steps % 1000 == 0 and cost <= rest + 1 and cost + n * 1000 * s * 1.05 / 3600 * 44 > rest - 1
+    assert 0 < two < one
+    small = FakeBox(box, max_inr=300.0, steps=3000)
+    small.go()                                          # the stand-in always "trains" 20000 steps, so only the command counts here
+    assert "--steps=3000" in small.did[-1] and "--policy.scheduler_decay_steps=3000" in small.did[-1]

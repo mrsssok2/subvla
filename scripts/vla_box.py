@@ -117,7 +117,8 @@ def losses(log):
 
 class Box:
     def __init__(self, a, here=ROOT, clock=time.time):
-        self.a, self.here, self.clock, self.cfg = a, here, clock, load_config()["train"]
+        self.a, self.here, self.clock, self.cfg = a, here, clock, dict(load_config()["train"])
+        self.cfg["steps"] = getattr(a, "steps", None) or self.cfg["steps"]
         self.up, self.runs, self.data = here.parent, here / "runs", here.parent / "demos_unpacked"
         self.runs.mkdir(exist_ok=True)
         start = self.runs / "started.json"      # the money counts from the first start on this box, also after a restart
@@ -210,7 +211,13 @@ class Box:
         hours = s * self.cfg["steps"] / 3600 * 1.05
         cost = self.spent() + (hours + PACK_H) * self.a.inr_per_hour
         self.info |= {"seconds_per_step": round(s, 3), "projected_hours": round(hours, 2), "projected_total_inr": round(cost), "probe_loss": [seen[0], seen[-1]]}
+        self.info["steps_that_fit"] = {f"{n} model{'s' * (n > 1)}": self.fit(s, n) for n in (1, 2)}
         return cost
+
+    def fit(self, seconds, models):
+        """Steps per model, in thousands rounded down, that the rest of the limit pays for if this many models are trained on this box."""
+        hours = (self.a.max_inr - self.spent()) / self.a.inr_per_hour - models * PACK_H
+        return max(0, int(hours * 3600 / (seconds * 1.05) / models // 1000 * 1000))
 
     def train(self):
         name = self.a.model
@@ -286,6 +293,7 @@ def main():
     q.add_argument("--inr-per-hour", type=float, required=True)
     q.add_argument("--max-inr", type=float, required=True)
     q.add_argument("--pilot", action="store_true")
+    q.add_argument("--steps", type=int, help="instead of the number in config/vla.yaml")
     q = s.add_parser("unpack")
     q.add_argument("tar", type=Path)
     q.add_argument("sha256")
