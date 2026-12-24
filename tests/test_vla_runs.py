@@ -152,6 +152,19 @@ def test_bad_probe_runs_stop(box, log, why):
     assert b.go() == 1 and why in b.info["result"] and not any("--job_name=camera_sonar" in c for c in b.did)
 
 
+@pytest.mark.parametrize("gcc", [None, "/usr/bin/gcc"])
+def test_a_box_without_a_compiler_gets_one_before_lerobot(box, monkeypatch, gcc):
+    """evdev (LeRobot -> pynput -> evdev) has to be compiled; the PyTorch runtime image has no gcc."""
+    b = FakeBox(box)
+    (b.up / "MANIFEST.json").write_text("{}")
+    monkeypatch.setattr(X.shutil, "which", lambda name: gcc)
+    monkeypatch.setattr(X.shutil, "disk_usage", lambda p: Namespace(free=60e9))
+    monkeypatch.setattr(X.subprocess, "run", lambda cmd, **k: Namespace(returncode=1, stdout="RTX 4090, 24564\n"))
+    b.must = lambda cmd, log, what: b.did.append(" ".join(cmd))
+    X.Box.check(b)
+    assert ["gcc" in c for c in b.did] == ([False] if gcc else [True, False]) and "lerobot[smolvla]==" in b.did[-1]
+
+
 def test_the_real_runner_ends_its_program_at_the_limit(box):
     b = FakeBox(box, max_inr=1000.0)
     code, cut = X.Box.run(b, [sys.executable, "-c", "import time; print('x', flush=True); time.sleep(60)"], box / "runs/x.log", hours=1 / 3600)

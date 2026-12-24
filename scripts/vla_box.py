@@ -177,6 +177,8 @@ class Box:
         self.info["gpu"] = out[0]
         test = f"import lerobot, sys; sys.exit(lerobot.__version__ != '{self.cfg['lerobot']}')"
         if subprocess.run([sys.executable, "-c", test], capture_output=True).returncode:
+            if not shutil.which("gcc"):         # LeRobot needs pynput, that needs evdev, and evdev exists only as source code (SV-INC-2026-12-24-27)
+                self.must(["bash", "-c", "apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev"], self.runs / "install.log", "installing the compiler")
             self.must([sys.executable, "-m", "pip", "install", "-q", f"lerobot[smolvla]=={self.cfg['lerobot']}"], self.runs / "install.log", "installing LeRobot")
         self.reader = "torchcodec" if subprocess.run([sys.executable, "-c", "import torchcodec"], capture_output=True).returncode == 0 else "pyav"
 
