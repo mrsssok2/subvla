@@ -13,7 +13,7 @@ class PilotNode(Base):
         self.logic, self.n = PilotLogic(), 0
         self.command, self.say = self.out("command"), self.out("say", qos=LATCHED)
         self.listen("instruction", lambda m: self.logic.on_instruction(json.loads(m.data)), qos=LATCHED)
-        for name in ("joints", "divers"):
+        for name in ("joints", "divers", "water"):
             self.listen(name, lambda m, n=name: self.logic.on_text(n, m.data))
         for name in ("front", "hand", "sonar"):
             self.listen(name, lambda m, n=name: self.logic.on_picture(n, from_image(m)), Image)

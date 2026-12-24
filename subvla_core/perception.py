@@ -16,6 +16,7 @@ from subvla_core.layout import DIGIT, VALVE_TOP, digit_boxes, heading, plate_fra
 STEP = 0.04                                     # length of one cell along the pipe
 SONAR_RANGE = 5.0                               # echoes used up to here. A valve is recognised reliably only up to 2.5 m; false alarms: 0 of 468 (run R1)
 SONAR_VALVE, SONAR_BUBBLE = 0.49, 0.66          # mean echo of a valve; echo of a stream of bubbles averaged over WIDE cells. From offline flights
+SONAR_LEAK = 0.80                               # as SONAR_BUBBLE, but sure enough to call it a leak. Offline, 24 flights: leaks 0.92 to 1.04, a valve or flange up to 0.68
 WIDE = 9                                        # 36 cm: a rising stream is wide, valves and flanges are narrow
 WINDOW = 6                                      # sonar looks per window
 CAMERA_RANGE = 4.0
@@ -137,7 +138,7 @@ class Senses:
         """[(place along the pipe, strength)] of "valve", "flange" or "bubbles" on a pipe, strongest first."""
         s, out = strip or self.strips[name], []
         # Bubbles: the camera flies through them, and one in front of the lens looks like a big one far away. So the sonar leads.
-        bubbles = ("echo", SONAR_BUBBLE) if "sonar" in self.use else ("white", 0.03)
+        bubbles = ("echo", SONAR_LEAK) if "sonar" in self.use else ("white", 0.03)
         for channel, level in ({"valve": [("yellow", 0.02), ("echo", SONAR_VALVE)], "bubbles": [bubbles],
                                 "flange": [("red", 0.02)]}[what]):
             m, n = s.mean(channel)
@@ -203,6 +204,11 @@ class Senses:
         if close is None:
             return None
         found = [p for p in self.peaks(pipe, "valve", close) if abs(p[0] - s) < MAP_ERROR]
+        # A red flange also looks a little yellow. So a place without a flange goes first, also one from earlier looks.
+        red = [p[0] for p in self.peaks(pipe, "flange", close) + self.peaks(pipe, "flange")]
+        if found and red:
+            free = [p for p in found + self.peaks(pipe, "valve") if abs(p[0] - s) < MAP_ERROR and all(abs(p[0] - r) > 0.25 for r in red)]
+            found = free or found
         if found:
             return pipe, found[0][0]
         looks = close.looks["sonar" if "sonar" in self.use else "camera"]

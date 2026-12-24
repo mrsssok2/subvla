@@ -2,6 +2,7 @@
 import gzip
 import io
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -200,3 +201,13 @@ def test_packing_unity_pictures_needs_the_flag(tmp_path, monkeypatch):
     with tarfile.open(X.pack(tmp_path / "d", tmp_path / "up", dry=True, unity=True)) as t, tarfile.open(fileobj=io.BytesIO(t.extractfile("demos.tar").read())) as inner:
         listed = inner.extractfile("unity.txt").read().decode().split()
         assert listed == [n for n in names if U.use_unity(n, 0.5)] and {f"demos/{n}/pictures_unity.zip" for n in listed} == {n for n in inner.getnames() if "unity.zip" in n}
+
+
+def test_close_surfaces_as_in_gazebo():
+    """The front camera sits inside the hull and must see through it; a surface under Gazebo's near limit is plain water (SV-INC-2026-12-24-21).
+    The real proof is the likeness check of scripts/unity_render.py --demos."""
+    from subvla_core.sdf import camera
+    near = float(re.search(r"<near>([\d.]+)</near>", camera("front")).group(1))
+    shader = (ROOT / "unity/Assets/Resources/Surface.shader").read_text()
+    assert "Cull Back" in shader and f"i.ahead < {near:g})" in shader
+    assert float(re.search(r"nearClipPlane = ([\d.]+)f", (ROOT / "unity/Assets/Editor/Render.cs").read_text()).group(1)) < near / 2

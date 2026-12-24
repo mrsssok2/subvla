@@ -21,6 +21,9 @@ TURNS = 3                       # grasp and turn at most this often
 CLOSED_DEG = 6.0                # this little left to turn counts as closed; a turn stops 3 degrees early, as pushing against the stop looks like a stuck valve
 SOMETHING = 0.0035              # jaws further apart than this (m, each): the handle is between them
 GRIP_AT = -0.008                 # jaw tips relative to the middle of the handle while gripping
+DIVER_ROOM = 3.1                # robot's middle to diver: 2 m + margin 0.25 + hull 0.47 + diver 0.3, and a little
+DIVER_WAIT = 20.0               # s to wait for a diver at the goal, then ask. ASSUMED
+WAIT_AT = 3.6                   # keep this far from the diver while waiting
 HOVER = 0.16                    # jaw tips above the handle while aiming
 
 
@@ -178,9 +181,24 @@ class Pilot:
     # ---- flying
     def fly(self, goal, yaw=None, speed=SPEED, tol=0.12, settle=0.0, seconds=60.0, until=None):
         """Go to (x, y, z) while turning to yaw (radians). Stays high enough above pipes on the way."""
-        t0, ok_since = self.o.state.t, None
+        t0, ok_since, sides, wait_since, spot = self.o.state.t, None, {}, None, None
         while True:
             t, pos = self.o.state.t, self.pos
+            if self.diver_at(goal) and any(math.dist((*d.pos[:2], -d.pos[2]), pos) < 4.2 for d in self.o.divers):
+                if wait_since is None:
+                    wait_since, spot = t, pos.copy()
+                if t - wait_since > DIVER_WAIT:
+                    raise Give("ask", "diver_at_the_work_place")
+                t0 += TICK                                  # waiting does not use up the time for the flight
+                near = min(self.o.divers, key=lambda d: math.dist((*d.pos[:2], -d.pos[2]), pos))
+                off = np.array([pos[0] - near.pos[0], pos[1] - near.pos[1], 0.0])
+                if math.dist((*near.pos[:2], -near.pos[2]), pos) < WAIT_AT and np.linalg.norm(off) > 0.1:
+                    spot = pos.copy()                       # make room, so that the safety layer need not push
+                    yield tuple(self.over_pipes(0.3 * off / np.linalg.norm(off), pos)), 0.0
+                else:
+                    yield self.stay(spot)
+                continue
+            wait_since = None
             target = np.array(goal, float)
             flat = math.dist(target[:2], pos[:2])
             if flat > 0.5:
@@ -194,7 +212,7 @@ class Pilot:
             v = 0.9 * err
             size = float(np.linalg.norm(v))
             v = v * min(1.0, speed / max(size, 1e-9))
-            v = self.around_divers(v, pos)
+            v = self.around_divers(v, pos, sides)
             dyaw = 0.0 if yaw is None else wrap(math.degrees(yaw) - self.o.state.yaw_deg)
             good = float(np.linalg.norm(np.array(goal) - pos)) < tol and abs(dyaw) < 4
             ok_since = (ok_since if ok_since is not None else t) if good else None
@@ -207,21 +225,39 @@ class Pilot:
     def near_pipe(self, pos):
         return min(math.hypot(pt_seg(pos[:2], a, b), pos[2] + p["depth_m"]) for p in self.pipes.values() for a, b in segs(p["points"]))
 
-    def around_divers(self, v, pos):
-        """Slide sideways past divers instead of flying at them."""
-        for d in self.o.divers:
+    def around_divers(self, v, pos, sides):
+        """Slide sideways past divers instead of flying at them. sides: diver number -> side taken, kept until that diver is passed.
+        (Chosen anew at every tick, it flipped for a diver straight ahead, and the robot rocked to and fro until it touched the pipe.)"""
+        slid = False
+        for i, d in enumerate(self.o.divers):
             to = np.array([d.pos[0] - pos[0], d.pos[1] - pos[1], -d.pos[2] - pos[2]])
             gap = float(np.linalg.norm(to))
             n = to / max(gap, 1e-6)
             towards = float(v @ n)
+            if gap > 4.4:
+                sides.pop(i, None)
             if gap < 4.2 and towards > 0:
                 room = max(0.0, min(1.0, (gap - 3.6) / 0.6))
                 side = np.array([-n[1], n[0], 0.0])
-                side *= 1.0 if v @ side >= 0 else -1.0
+                side *= sides.setdefault(i, 1.0 if v @ side >= 0 else -1.0)
                 size = float(np.linalg.norm(v))
                 v = v - (1 - room) * towards * n + (1 - room) * towards * side
                 v *= size / max(1e-9, float(np.linalg.norm(v)))
+                slid |= room < 1
+        return self.over_pipes(v, pos) if slid else v
+
+    def over_pipes(self, v, pos):
+        """Off the planned way: go up first where this motion would lead low over a pipe."""
+        ahead = pos + v * 1.5
+        for p in self.pipes.values():
+            over = min(seg_gap(pos[:2], ahead[:2], a, b) for a, b in segs(p["points"]))
+            if over < 0.8 and pos[2] < -p["depth_m"] + p["diameter_m"] / 2 + 0.6:
+                return np.array([0.0, 0.0, 0.2])
         return v
+
+    def diver_at(self, goal):
+        """A diver so close to the goal that the safety layer would never let the robot get there."""
+        return any(math.dist((*d.pos[:2], -d.pos[2]), goal) < DIVER_ROOM for d in self.o.divers)
 
     def hold(self, seconds):
         goal, t0 = self.pos.copy(), self.o.state.t
@@ -240,8 +276,8 @@ class Pilot:
         return (x, y, -p["depth_m"] + ABOVE), yaw
 
     # ---- skills
-    def scan(self, name, until=None, need_ends=True):
-        """Fly along the whole pipe, starting at the nearer end."""
+    def scan(self, name, until=None, run_up=0.0):
+        """Fly along the whole pipe, starting at the nearer end. run_up: start this far before it, because the sonar looks ahead, not down."""
         p = self.pipes[name]
         line = [0.0]
         for a, b in segs(p["points"]):
@@ -254,6 +290,7 @@ class Pilot:
             a, b = (stops[0], stops[1]) if i == 0 else (stops[i - 1], s)
             ahead = on_pipe(p, (a + b) / 2)[2] + (math.pi if flip else 0.0)
             if i == 0:
+                goal = (goal[0] - run_up * math.cos(ahead), goal[1] - run_up * math.sin(ahead), goal[2])
                 yield from self.fly(goal, ahead, tol=0.35, until=until)
             else:
                 n = max(1, math.ceil(abs(b - a) / 0.8))
@@ -269,7 +306,7 @@ class Pilot:
     def find_leak(self, name):
         self.arm_goal = ARM_FOLDED
         if self.know.leak(name) is None:
-            yield from self.scan(name, until=lambda: self.know.leak(name) is not None)
+            yield from self.scan(name, until=lambda: self.know.leak(name) is not None, run_up=1.4 if hasattr(self.know, "strips") else 0.0)
         s = self.know.leak(name)
         if s is None:
             raise Give("ask", "no_leak_found")

@@ -187,7 +187,7 @@ namespace SubVla
                     c.targetTexture = target;
                     c.aspect = (float)e.width / e.height;
                     c.fieldOfView = e.vfov;
-                    c.nearClipPlane = 0.03f;
+                    c.nearClipPlane = 0.005f;          // the shader handles everything under 3 cm
                     c.farClipPlane = 60f;
                     c.allowHDR = false;
                     c.allowMSAA = false;

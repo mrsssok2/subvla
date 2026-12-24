@@ -6,7 +6,7 @@ Shader "SubVla/Surface"
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "DisableBatching" = "True" }
         Pass
         {
-            Cull Off
+            Cull Back                                               // like Gazebo: a surface is invisible from inside (the front camera sits in the hull)
             ZWrite On
             CGPROGRAM
             #pragma vertex vert
@@ -25,6 +25,7 @@ Shader "SubVla/Surface"
                 float3 world : TEXCOORD0;
                 float3 normal : TEXCOORD1;
                 float3 inside : TEXCOORD2;
+                float ahead : TEXCOORD3;
             };
 
             Out vert(appdata_base v)
@@ -34,13 +35,14 @@ Shader "SubVla/Surface"
                 o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.inside = v.vertex.xyz * _Size.xyz;                // metres on the object, so that the dirt moves with it
+                o.ahead = -UnityObjectToViewPos(v.vertex.xyz).z;    // metres in front of the camera
                 return o;
             }
 
-            float4 frag(Out i, fixed side : VFACE) : SV_Target
+            float4 frag(Out i) : SV_Target
             {
-                // An inside is only seen when the camera is too close to a surface (under 3 cm). Gazebo shows plain water there.
-                if (side < 0)
+                // Gazebo shows plain water where a surface is closer than its cameras can see (near clip in sdf.py), not what lies behind it.
+                if (i.ahead < 0.03)
                     return float4(_SvWater.xyz, 1.0);
                 float3 n = normalize(i.normal);
                 float net = sv_caustic(i.world.x * _SvNet.y, i.world.z * _SvNet.y, _SvNet.z);

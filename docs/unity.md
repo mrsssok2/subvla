@@ -44,7 +44,7 @@ activated Unity licence (open Unity Hub once).
 
 Two things were found by comparing with the R1 pictures, before any Unity run:
 - Gazebo shows `curve(colour * (0.223 + 0.484 * facing the light))`, much brighter than our colour table for dark things. Unity now does the same.
-- Surfaces closer than 3 cm to a camera are not drawn. The shader shows plain water there, like Gazebo.
+- Surfaces closer than 3 cm to a camera show plain water, and surfaces seen from inside are invisible. Both as in Gazebo (the front camera sits inside the hull).
 
 ## Not known yet
 - How long 600 demos take in Unity.

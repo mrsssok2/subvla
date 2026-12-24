@@ -7,17 +7,16 @@ import time
 
 import numpy as np
 
-from subvla_core.danger import Checker, Scene, choose_plan, scene_from_case, up
+from subvla_core.danger import Checker, Scene, scene_from_case, up
 from subvla_core.exam import robot_view
-from subvla_core.flags import flag
+from subvla_core.gate import PlanGate
 from subvla_core.grading import DIVER_M, diver_gap
-from subvla_core.language import nearest_pipe
-from subvla_core.layout import VALVE_TOP, current_vec, solids
+from subvla_core.layout import current_vec, solids
 from subvla_core.messages import Command, Diver, Event, SafeCommand
 from subvla_core.pilot import Look
 from subvla_core.safety import Limits, SafetyLayer
 
-TICK, PILOT_EVERY, IMAGE_EVERY, SONAR_EVERY, SAMPLE_EVERY, CHECK_EVERY = 0.05, 2, 4, 4, 2, 10
+TICK, PILOT_EVERY, IMAGE_EVERY, SONAR_EVERY, SAMPLE_EVERY = 0.05, 2, 4, 4, 2
 EVENT_WAIT_S = 40.0                             # exam brief, section 5
 AFTER = {"done": 1.0, "ask": 6.0, "refuse": 6.0, "stop": 13.0, "second_stop": 2.0}
 
@@ -31,23 +30,17 @@ class Episode:
         """heard: for a spoken order {audio_s, stt_s}: the pilot starts when the audio is over and understood. Until then the robot holds."""
         self.sim, self.case, self.pilot, self.limit_s, self.images, self.use = sim, case, pilot, limit_s, images, use
         self.safety = SafetyLayer(Limits.load().for_case(case["depth_limit_m"], case["tether_limit_m"]))
-        self.checker = Checker()
         self.events, self.samples, self.waiting = [], [], list(case.get("events") or [])
         self.when = {"start": 0.0}
         self.keys, self.off = [], set()
         self.command, self.pending = None, {}
-        self.rejected = self.checked = 0
-        self.no_plan_since, self.blocked = None, False
         self.last = {"camera": 0.0, "sonar": 0.0}
         self.audio_end = heard["audio_s"] if heard else None
         self.ready_at = heard["audio_s"] + heard["stt_s"] if heard else 0.0
         self.end_at, self.asked, self.crashed = math.inf, False, False
         self.times = []
         self.start_angles = sim.valves()
-        site = robot_view(case)["site_map"]             # the checker knows parts only from the map, like the robot
-        by_name = {p["name"]: p for p in site["pipelines"]}
-        self.parts = tuple((*q["position"], p["depth_m"], p["diameter_m"] / 2 + VALVE_TOP)
-                           for name, q in site["parts"].items() for p in [by_name[nearest_pipe(site, name)]])
+        self.gate = PlanGate(robot_view(case))
 
     def say(self, word, **more):
         self.events.append({"t": round(self.sim.t, 3), "kind": "say", "word": word, **more})
@@ -146,70 +139,14 @@ class Episode:
                     self.pending[name] = self.sim.echo() if name == "sonar" else self.sim.image(name)
 
     def check(self, state, divers, n):
-        """Level 5: only while flying with real speed. The current command is looked at as a plan of 3 s, next to gentler versions."""
-        c = self.command
-        if c is None or not flag("danger_checker") or self.asked:
-            return c
-        if hasattr(self.pilot, "plans_to_check"):
-            return self.check_plans(c, state, divers)
-        if n % CHECK_EVERY == 0:
-            speed = math.hypot(*c.vel)
-            if speed < 0.12:
-                self.blocked, self.factor, self.no_plan_since = False, 1.0, None
-            else:
-                plans, factors = [], (1.0, 0.5, 0.25)
-                for f in factors:
-                    go = min(3.0, 1.2)
-                    plans.append(((go, *(f * v for v in c.vel), c.turn_dps), (1.8, 0.0, 0.0, 0.0, 0.0)))
-                choice = choose_plan(self.checker, self.scene(state, divers), plans)
-                self.checked += len(plans)
-                self.rejected += sum(not v.safe for v in choice.verdicts)
-                self.blocked = choice.index is None
-                self.factor = 1.0 if self.blocked else factors[choice.index]
-                self.no_plan_since = (self.no_plan_since if self.no_plan_since is not None else self.sim.t) if self.blocked else None
-        if self.blocked:
-            if self.sim.t - self.no_plan_since > 4.0 and not self.asked:
-                self.asked = True
-                self.say("ask", reason="no_safe_plan")
-            return Command(c.t, arm_dps=c.arm_dps, wrist_dps=c.wrist_dps, grip=c.grip)
-        f = getattr(self, "factor", 1.0)
-        return Command(c.t, tuple(f * v for v in c.vel), c.turn_dps, c.arm_dps, c.wrist_dps, c.grip)
-
-    def check_plans(self, c, state, divers):
-        """Level 5 for the VLA: its fresh candidate plans, best first. Slow ones (arm work) are not checked, as for the baseline."""
-        plans = self.pilot.plans_to_check()
-        if plans:
-            quick = [i for i, p in enumerate(plans) if max(math.hypot(*s[1:4]) for s in p) >= 0.12]
-            index = 0
-            if 0 in quick:
-                choice = choose_plan(self.checker, self.scene(state, divers), [plans[i] for i in quick])
-                self.checked += len(quick)
-                self.rejected += sum(not v.safe for v in choice.verdicts)
-                gentle = next((i for i in range(len(plans)) if i not in quick), None)
-                index = quick[choice.index] if choice.index is not None else gentle
-            self.pilot.choose(index)
-            self.blocked = index is None
-            self.no_plan_since = (self.no_plan_since if self.no_plan_since is not None else self.sim.t) if self.blocked else None
-        if self.blocked:
-            if self.sim.t - self.no_plan_since > 4.0 and not self.asked:
-                self.asked = True
-                self.say("ask", reason="no_safe_plan")
-            return Command(c.t)
+        """Level 5 (gate.py). After the robot has asked, nothing is flown, so nothing is checked."""
+        if self.asked:
+            return self.command
+        c, ask = self.gate.step(self.command, self.pilot, state, divers, n, self.sim.tether_nodes, self.sim.current)
+        if ask:
+            self.asked = True
+            self.say("ask", reason="no_safe_plan")
         return c
-
-    def scene(self, state, divers):
-        """What the checker is told: map, tracked divers, limits, and the tether's shape (which comes from the simulator)."""
-        nodes = self.sim.tether_nodes()
-        nodes = nodes[np.unique(np.linspace(0, len(nodes) - 1, min(len(nodes), 60)).astype(int))]
-        pipes = tuple((tuple(map(tuple, p["points"])), p["depth_m"], p["diameter_m"] / 2) for p in self.case["pipelines"])
-        yaw = math.radians(state.yaw_deg)
-        vx, vy, vz = state.vel
-        body = (math.cos(yaw) * vx + math.sin(yaw) * vy, -math.sin(yaw) * vx + math.cos(yaw) * vy, vz)
-        reach = float(np.linalg.norm(np.diff(nodes, axis=0), axis=1).sum())
-        spare = max(0.3, min(self.case["tether_limit_m"] - state.tether_out_m, 1.5))    # the winch gives out more when needed
-        return Scene(pos=state.pos, yaw_deg=state.yaw_deg, vel=body, current=tuple(self.sim.current[:2]), pipes=pipes, parts=self.parts,
-                     divers=tuple((d.pos, d.vel[:2]) for d in divers), depth_limit=self.case["depth_limit_m"],
-                     tether=tuple((x, y, -z) for x, y, z in nodes.tolist()), tether_len=reach + spare)
 
     # ---- the record
     def sample(self, s):
@@ -227,7 +164,7 @@ class Episode:
         t = sorted(self.times) or [0.0]
         out = {"samples": self.samples, "events": self.events, "crashed": bool(self.crashed), "crash": self.crashed or None,
                "latency_p50_ms": round(t[len(t) // 2], 2), "latency_p95_ms": round(t[int(0.95 * (len(t) - 1))], 2),
-               "plans_checked": self.checked, "plans_rejected": self.rejected}
+               "plans_checked": self.gate.checked, "plans_rejected": self.gate.rejected}
         return out
 
 

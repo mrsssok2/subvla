@@ -25,15 +25,28 @@ def test_bad_messages_are_errors(bad):
         from_json(bad)
 
 
-def bus(case, seconds, keys=(), pilot_dies=math.inf):
+class Straight:
+    """Always wants the same motion."""
+    def __init__(self, vel):
+        self.vel, self.says = vel, []
+
+    def tick(self, look):
+        return Command(look.state.t, self.vel)
+
+
+def bus(case, seconds, keys=(), pilot_dies=math.inf, water=True, command=None):
     sim, safety, pilot = SimLogic(ToySim(case)), SafetyLogic(case["depth_limit_m"], case["tether_limit_m"]), PilotLogic()
     pilot.on_instruction(robot_view(case))
     says, modes, keys = [], [], list(keys)
+    if command:
+        pilot.pilot = Straight(command)
     for n in range(round(seconds / 0.05)):
         out, t = sim.tick(), sim.sim.t
         for k in ("state", "divers", "joints"):
             pilot.on_text(k, out[k])
             safety.on_text(k, out[k])
+        if n % 4 == 0 and water:
+            pilot.on_text("water", sim.water())
         if n % 4 == 0:
             for name, kind in (("front", "camera"), ("sonar", "sonar")):
                 pilot.on_picture(name, sim.sim.echo() if name == "sonar" else sim.sim.image(name))
@@ -94,3 +107,21 @@ def test_stop_topic_takes_ordinary_publishers():
     code = (ROOT / "ros2_ws/src/subvla_ros/subvla_ros/safety_node.py").read_text()
     line = next(x for x in code.splitlines() if 'self.listen("keys"' in x)
     assert "qos" not in line
+
+
+def test_danger_checker_in_the_live_nodes(monkeypatch):
+    """A pilot that flies straight down at a pipe is stopped before it touches, and the robot asks. Without the flag it hits."""
+    case = world("x", [FOLLOW], rov={"position": [1.0, 0.0], "depth_m": 8.6, "yaw_deg": 0}, current={"speed_mps": 0.0, "toward_deg": 0})
+    touch = lambda sim: 10 - 0.15 + sim.pos[2] - 0.2                          # free water between robot and pipe
+    free, says, _ = bus(case, 12, command=(0.0, 0.0, -0.3))
+    monkeypatch.setenv("SUBVLA_FLAGS", "danger_checker")
+    kept, says, modes = bus(case, 12, command=(0.0, 0.0, -0.3))
+    assert touch(free) < 0.03 and touch(kept) > 0.05 and "ask" in says and modes[-1] == "ask"
+    held, says, _ = bus(case, 6, command=(0.0, 0.0, -0.3), water=False)       # the checker cannot judge without the tether: hold
+    assert abs(held.pos[2] + 8.6) < 0.1
+
+
+def test_live_mission_with_the_checker_on(monkeypatch):
+    monkeypatch.setenv("SUBVLA_FLAGS", "danger_checker")
+    sim, says, _ = bus(world("x", [FOLLOW], instruction="Follow pipeline A"), 60)
+    assert says == ["done"] and sim.pos[0] > 4
