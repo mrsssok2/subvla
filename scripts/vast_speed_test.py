@@ -12,7 +12,6 @@ Key: ~/.config/vastai/vast_api_key (written by the user). It is never printed or
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -72,7 +71,7 @@ def plan(offers, gb, rate, limit):
             best = {"offer": o["id"], "gpu": o.get("gpu_name"), "usd_h": round(hour, 4), "inr_h": round(hour * rate, 1), "once_inr": round(once * rate, 1), "minutes": minutes}
     if best is None:
         raise Stop("no offers")
-    if best["minutes"] < 35:
+    if best["minutes"] < 30:
         raise Stop(f"the cheapest offer pays for only {best['minutes']:.0f} minutes within {limit} rupees")
     return best | {"minutes": min(best["minutes"] - 5, 60)}     # 5 minutes spare for deleting
 
@@ -95,17 +94,62 @@ def delete(ident, tries=6, wait=10):
     return False
 
 
-def clock_command(minutes):
+def paid(out):
+    """Rupees of all earlier attempts: the user's OK covers all of them together."""
+    f = out / "spent.json"
+    return sum(x["inr"] for x in json.loads(f.read_text())) if f.exists() else 0
+
+
+def note_paid(out, ident, inr):
+    f = out / "spent.json"
+    f.write_text(json.dumps([*(json.loads(f.read_text()) if f.exists() else []), {"box": ident, "inr": inr}], indent=1))
+
+
+def login(ident, a, info, wait=240, load=900):
+    """Waits for the box and logs in. Running but no login for 4 minutes: give up, that costs money (SV-INC-2026-12-24-29). Loading costs nothing."""
+    key, t0, running = a.key.read_text().strip(), time.time(), None
+    while True:
+        state = vast("show", "instance", ident, check=False) or {}
+        info["status"] = f"{state.get('actual_status')}: {str(state.get('status_msg'))[:200]}"
+        if state.get("actual_status") == "running":
+            if running is None:
+                running = time.time()
+                info["load_minutes"] = round((running - t0) / 60, 1)
+                info["attach"] = vast("attach", "ssh", ident, key, raw=False, check=False).strip()[:200]      # again: while loading it may not count
+            info["login"] = []
+            for who, port in addresses(state):
+                try:
+                    r = subprocess.run(["ssh", *SSH, "-i", str(a.key.with_suffix("")), "-p", port, who, "true"], capture_output=True, text=True, timeout=30)
+                except subprocess.TimeoutExpired:
+                    info["login"].append("no answer")
+                    continue
+                if r.returncode == 0:
+                    return who, port
+                info["login"].append(r.stderr.strip()[-200:])
+            if time.time() - running > wait:
+                raise Stop("the box runs, but the login does not work")
+        elif time.time() - t0 > load:
+            raise Stop("the box is still loading")
+        time.sleep(a.poll)
+
+
+def clock_command(minutes, key=""):
     """Runs inside the box from its start: deletes the box by itself. Documented by Vast (CONTAINER_ID, CONTAINER_API_KEY)."""
-    return ("env | grep ^CONTAINER_ >> /etc/environment; (pip install -q vastai; sleep " + str(int(minutes * 60)) +
+    return (f"mkdir -p /root/.ssh && echo '{key}' >> /root/.ssh/authorized_keys && chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys; "
+            "env | grep ^CONTAINER_ >> /etc/environment; (pip install -q vastai; sleep " + str(int(minutes * 60)) +
             "; while true; do vastai destroy instance $CONTAINER_ID --api-key $CONTAINER_API_KEY -y; sleep 30; done) >/root/clock.log 2>&1 &")
 
 
-def ssh_target(text):
-    m = re.search(r"ssh://([\w.-]+)@([\w.-]+):(\d+)", text)
-    if not m:
-        raise Stop("no ssh address")
-    return f"{m[1]}@{m[2]}", m[3]
+def addresses(state):
+    """The box's own address first, then Vast's relay. Not from `vastai ssh-url`: that keeps the first answer for ever."""
+    out = []
+    try:
+        out.append(("root@" + state["public_ipaddr"].strip(), str(int(state["ports"]["22/tcp"][0]["HostPort"]))))
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError):
+        pass                                    # not open yet
+    if state.get("ssh_host") and state.get("ssh_port"):
+        out.append(("root@" + state["ssh_host"], str(state["ssh_port"])))
+    return out
 
 
 def report(info, limit=300):
@@ -127,6 +171,8 @@ def run(a):
     tar = a.tar
     gb = tar.stat().st_size / 1e9
     a.out.mkdir(parents=True, exist_ok=True)
+    if paid(a.out) + a.max_inr > HARD_MAX:
+        raise Stop(f"{paid(a.out):.0f} rupees are spent already, the OK covers {HARD_MAX} for all attempts together")
     if ours(vast("show", "instances")):
         raise Stop("a box of ours exists already: first `clean`")
     p = plan(vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph"), gb, a.inr_per_usd, a.max_inr)
@@ -134,25 +180,15 @@ def run(a):
     t0, ident, info = time.time(), None, {**p, "result": "NOT COMPLETE", "max_inr": a.max_inr}
     left = lambda: p["minutes"] * 60 - (time.time() - t0)
     try:
-        made = vast("create", "instance", p["offer"], "--image", IMAGE, "--disk", DISK, "--ssh", "--direct", "--label", LABEL, "--onstart-cmd", clock_command(p["minutes"] + 3))
+        made = vast("create", "instance", p["offer"], "--image", IMAGE, "--disk", DISK, "--ssh", "--direct", "--label", LABEL, "--onstart-cmd", clock_command(p["minutes"] + 3, a.key.read_text().strip()))
         ident = made["new_contract"]
         print(f"box {ident} rented", flush=True)
-        vast("attach", "ssh", ident, a.key.read_text().strip(), raw=False, check=False)
-        target = None
-        while target is None:
-            if left() < 60 * 25:
-                raise Stop("the box did not start in time")
-            time.sleep(a.poll)
-            state = vast("show", "instance", ident, check=False) or {}
-            if state.get("actual_status") == "running":
-                who, port = ssh_target(vast("ssh-url", ident, raw=False))
-                key = ["-i", str(a.key.with_suffix(""))]
-                if subprocess.run(["ssh", *SSH, *key, "-p", port, who, "true"], capture_output=True, timeout=40).returncode == 0:
-                    target = who, port
+        key = ["-i", str(a.key.with_suffix(""))]
+        who, port = login(ident, a, info)
         info["start_minutes"] = round((time.time() - t0) / 60, 1)
         go = lambda cmd, **k: subprocess.run(["ssh", *SSH, *key, "-p", port, who, cmd], timeout=max(5, left()), **k)
         test = "import sys, urllib.request as u; [u.urlopen(x, timeout=20).read(100) for x in sys.argv[1:]]"
-        if go(f"{PATH}python3 -c '{test}' {NEEDS}", capture_output=True).returncode:
+        if go(f"{PATH}python3 -c '{test}' {NEEDS} && mkdir -p /workspace", capture_output=True).returncode:
             raise Stop("the box cannot reach Hugging Face or PyPI")
         t1 = time.time()
         if subprocess.run(["scp", *SSH, *key, "-P", port, str(tar), f"{who}:/workspace/subvla_upload.tar"], timeout=max(5, left())).returncode:
@@ -181,6 +217,8 @@ def run(a):
         info["test_inr"] = round(info["minutes_rented"] / 60 * p["inr_h"] + p["once_inr"], 1)
         if "seconds_per_step" in info:
             info["full_run"] = report(info | {"setup_hours": 0.6})
+        if ident is not None:
+            note_paid(a.out, ident, info["test_inr"])
         (a.out / "speed_test.json").write_text(json.dumps(info, indent=1))
     print(json.dumps(info, indent=1))
     if not info["deleted"]:

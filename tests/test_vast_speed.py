@@ -18,15 +18,13 @@ open(d + "/calls.txt", "a").write(" ".join(a[:3]) + "\\n")
 if a[:2] == ["search", "offers"]:
     print(json.dumps([{{"id": 1, "dph_total": 0.9, "gpu_name": "RTX 4090"}}, {{"id": 2, "dph_total": 0.45, "storage_cost": 0.2, "inet_down_cost": 0.002, "gpu_name": "RTX 4090"}}]))
 elif a[:2] == ["create", "instance"]:
-    boxes.append({{"id": 77, "label": a[a.index("--label") + 1], "offer": a[2], "clock": a[a.index("--onstart-cmd") + 1], "actual_status": "running"}})
+    boxes.append({{"id": 77, "label": a[a.index("--label") + 1], "offer": a[2], "clock": a[a.index("--onstart-cmd") + 1], "actual_status": "running", "public_ipaddr": "1.2.3.4", "ports": {{"22/tcp": [{{"HostPort": "4567"}}]}}, "ssh_host": "ssh1.vast.ai", "ssh_port": 1234}})
     json.dump(boxes, open(f, "w"))
     print("garbage" if mode == "bad_reply" else json.dumps({{"success": True, "new_contract": 77}}))
 elif a[:2] == ["show", "instances"]:
     print(json.dumps(boxes))
 elif a[:2] == ["show", "instance"]:
     print(json.dumps(boxes[-1]))
-elif a[0] == "ssh-url":
-    print("ssh://root@1.2.3.4:4567")
 elif a[:2] == ["destroy", "instance"]:
     n = d + "/tries"; k = int(open(n).read()) + 1 if os.path.exists(n) else 1; open(n, "w").write(str(k))
     if mode != "stubborn" and (mode != "slow_delete" or k >= 3):
@@ -35,6 +33,7 @@ elif a[:2] == ["destroy", "instance"]:
 SSH = '''#!{py}
 import os, sys
 mode = os.environ.get("FAKE_MODE", ""); open(os.environ["FAKE_DIR"] + "/calls.txt", "a").write("ssh " + sys.argv[-1][:400] + "\\n")
+if sys.argv[-1] == "true" and mode == "no_login": print("Permission denied (publickey).", file=sys.stderr); sys.exit(255)
 if "urlopen" in sys.argv[-1] and mode == "no_hub": sys.exit(1)
 if "vla_box.py" in sys.argv[-1]: sys.exit(1 if mode == "job_fails" else 0)
 '''
@@ -103,10 +102,37 @@ def test_no_box_in_china_even_if_it_is_the_cheapest():
         V.plan([far], 0.1, 84, 45)
 
 
+def test_a_box_that_refuses_the_login_is_given_back_soon_and_says_why(world, monkeypatch):
+    """Box 67773816 ran for 33 paid minutes without a login, and nothing was written down."""
+    t = [0.0]
+    monkeypatch.setattr(V.time, "time", lambda: t[0])
+    monkeypatch.setattr(V.time, "sleep", lambda s: t.__setitem__(0, t[0] + 10))
+    code, info, boxes = go(world, monkeypatch, "no_login")
+    assert code == 1 and boxes == [] and "login" in info["result"] and "Permission denied" in info["login"][0] and info["minutes_rented"] < 6
+
+
+def test_the_box_gets_our_key_from_its_own_start_command():
+    c = V.clock_command(50, "ssh-ed25519 AAAA test")
+    assert subprocess.run(["bash", "-n", "-c", c]).returncode == 0 and "echo 'ssh-ed25519 AAAA test' >> /root/.ssh/authorized_keys" in c
+
+
+def test_addresses():
+    both = {"public_ipaddr": "1.2.3.4 ", "ports": {"22/tcp": [{"HostPort": "4567"}]}, "ssh_host": "ssh1.vast.ai", "ssh_port": 1234}
+    assert V.addresses(both) == [("root@1.2.3.4", "4567"), ("root@ssh1.vast.ai", "1234")]
+    assert V.addresses({"ports": {}, "public_ipaddr": None}) == [] and len(V.addresses(both | {"ports": None})) == 1
+
+
+def test_all_attempts_together_stay_within_the_ok(world, monkeypatch):
+    (world / "out").mkdir()
+    (world / "out/spent.json").write_text(json.dumps([{"box": 1, "inr": 18.0}]))
+    assert go(world, monkeypatch, inr="28")[0] == 1 and not (world / "calls.txt").exists()
+    assert go(world, monkeypatch, inr="27")[2] == [] and V.paid(world / "out") > 18
+
+
 def test_ctrl_c_deletes_too(world, monkeypatch):
-    def stop(text):
+    def stop(*a):
         raise KeyboardInterrupt
-    monkeypatch.setattr(V, "ssh_target", stop)
+    monkeypatch.setattr(V, "login", stop)
     code, info, boxes = go(world, monkeypatch)
     assert code == 1 and boxes == [] and info["result"] == "STOPPED by the user"
 
