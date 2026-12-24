@@ -21,6 +21,10 @@ Development cases, not the exam. Position comes from the simulator. The sonar is
 |---|---|---|---|---|---|
 | Seed 1 | before the fixes | 25 of 30 | 17 of 20 | 22 of 24 | 2 (hit) |
 | Seed 2, fresh | 61abbed | 24 of 30 | 20 of 20 | 23 of 24 | 1 (a faulty case, see SV-INC-2026-12-24-25) |
+| Seed 3, fresh | 61abbed | 23 of 30 | 20 of 20 | 24 of 24 | 0 |
+| Seed 3, same cases | 3c25109 (looks beside a wrong plate) | 24 of 30 | 20 of 20 | 24 of 24 | 0 |
+
+The last fix gained one mission of 30, which can be chance.
 
 A pass in the toy simulator is not a physics pass.
 
