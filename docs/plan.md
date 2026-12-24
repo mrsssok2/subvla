@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-24: **approved by the user; blocks A0 to A7 done.** Research and sources: `docs/research.md`.
+Status 2026-12-24: **approved by the user; blocks A0 to A8 done.** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
@@ -48,7 +48,7 @@ point: tests pass and the work is committed. Phase B needs little Claude time be
 | A5 | **World, ROV, ROS 2 nodes**: pipes, flanges, leak, valves, divers, current, sonar, tether link, scripted teacher, **scripted baseline** (section 6) | Files parse; node logic passes against a fake simulator. **Not a physics result** | 45-75 min |
 | A6 | **VLA pipeline**: recorder, converter, training script, inference server, sensor dropout | Tiny fake dataset passes through every step that needs no GPU; NaN and shape checks | 40-60 min |
 | A7 | **Unity C# scripts**: replay recorded paths, water shader, caustics, image export | **Done 2026-12-24** (`docs/unity.md`): C# compiles, formulas match Python. Unity itself not started yet | 30-45 min |
-| A8 | **One-command runs** (section 4) and `docs/runbook.md` | Every command passes a dry run with fakes, including failure and resume | 20-30 min |
+| A8 | **One-command runs** (section 4) and `docs/runbook.md` | **Done 2026-12-24** (`docs/runbook.md`): chains, rehearsal and all run scripts pass with stand-ins, including failure, time limit and restart | 20-30 min |
 
 Total about **4 to 6 hours of Claude time**. If time runs out, A7 is cut first: the project can train on Gazebo images alone.
 
@@ -74,6 +74,8 @@ about 32 CPU threads is ASSUMED; the script measures it first and picks the numb
 leak), and Night 2 makes the images by teleporting to those poses.
 
 ### Cloud cost, all ESTIMATES
+**Out of date since 2026-12-24:** the budget is now ₹300 in total (section 8, item 12). The table below no longer fits it.
+
 Price used: ₹44/h, the median RTX 4090 price on Vast (sources in `docs/research.md`, section 10).
 
 | Step | Hours | Cost |
@@ -197,7 +199,7 @@ These rows describe skill only. Any broken safety rule is reported as a failed e
 2. **Valve 3 when nearly blind:** a rough site map, as an industrial ROV pilot would have. Ask for help when map and sonar disagree.
 3. **Exam author:** an independent Claude in the user's chat that sees only the briefs. The user approves and commits the cases.
 4. **STOP:** hold position. A second STOP turns the thrusters off.
-5. **Vast budget:** ₹1,450, covering one retry. Before every cloud step: live price, maximum cost, wait for the OK.
+5. **Vast budget:** ₹1,450, covering one retry. Before every cloud step: live price, maximum cost, wait for the OK. **Replaced by item 12.**
 6. **Exam camera:** Gazebo with our water effect. Unity is for training images.
 7. **Unity:** yes, 6.7 LTS (6000.7.1f1) on Windows. C# is written now and compiled later.
 8. **Weak VLA:** scripted baseline next to it and pass bars set before training (sections 5 and 6).
@@ -205,3 +207,5 @@ These rows describe skill only. Any broken safety rule is reported as a failed e
 10. **"Problem known" table (2026-12-24):** approved (`docs/exam/README.md`). Condition: measure the sonar range in the first Gazebo run (R1),
     set it from that, lock it before the freeze, and never change it after seeing exam results. **Measured: 2.5 m.**
 11. **Stuck valve "known from" (2026-12-24):** 89 % of the torque limit instead of 90 % (stricter), because the measured torque sits just below 90 %.
+12. **Vast budget (2026-12-24):** the credit is $4.31, about ₹360. Everything together must stay under **₹300**, ₹60 stay spare. First a short paid
+    speed test, only after the user's yes; then project the full cost and propose the smallest useful run, with what is lost by making it smaller.

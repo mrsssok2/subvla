@@ -30,6 +30,7 @@ from subvla_core.vla_pilot import load_config  # noqa: E402
 
 CODE = ("subvla_core", "scripts", "config")     # never heldout/, docs or results
 MODELS = ("camera_sonar", "camera_only")
+BUDGET = 300                                    # rupees for everything (user 2026-12-24)
 PACK_H = 0.15                                   # time kept free for saving and packing the results
 
 
@@ -295,8 +296,8 @@ def main():
         elif a.what == "unpack":
             unpack(a.tar, a.sha256, ROOT / "models/vla")
         else:
-            if not (a.inr_per_hour > 0 and 0 < a.max_inr <= 1450):
-                raise Stop("price and limit must be positive, and the limit at most the whole budget of Rs 1450")
+            if not (a.inr_per_hour > 0 and 0 < a.max_inr <= BUDGET):
+                raise Stop(f"price and limit must be positive, and the limit at most the whole budget of Rs {BUDGET}")
             return Box(a).go()
     except Stop as e:
         print("STOP:", e)

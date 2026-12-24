@@ -1,6 +1,7 @@
 # Training pictures from Unity (block A7)
 
-Status 2026-12-24: written, compiled and tested **without starting Unity**. No Unity picture exists yet. Flag: `unity_images` (off).
+Status 2026-12-24: the self-test **passed in the real Unity** on its first run: 48 pictures, at worst 0.92 of 255 away from the offline camera (limit
+3.0), 0.2 % of values far off (limit 5 %), 1.4 minutes including the first import. Flag: `unity_images` (off).
 
 **Why:** a model that has seen only one kind of picture learns that look instead of the task. Example: if every training pipe has the same grey, a
 slightly browner pipe can confuse it. So part of the demos get camera pictures with other light, dirt and drifting particles.
@@ -46,7 +47,7 @@ Two things were found by comparing with the R1 pictures, before any Unity run:
 - Surfaces closer than 3 cm to a camera are not drawn. The shader shows plain water there, like Gazebo.
 
 ## Not known yet
-- Whether `Surface.shader` compiles as a whole, whether Unity draws without a window here, and how long 600 demos take.
-- The first Unity start imports the project. How long that takes is not measured.
+- How long 600 demos take in Unity.
+- The self-test shows flat colours only. The random look is judged by the likeness check and by eye (`sheet.jpg`).
 - Whether Unity pictures help the VLA at all. Only a comparison would show it, and none is planned in the budget.
 - The surfaces are plain shapes with dirt, not photo-real. That is variety, not realism.

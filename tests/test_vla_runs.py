@@ -163,7 +163,7 @@ def test_camera_only_is_trained_without_sonar(box):
     b = FakeBox(box, model="camera_only")
     assert b.go() == 0 and all("--subvla.camera_only" in c for c in b.did if "vla_train.py" in c[1])
     r = subprocess.run([sys.executable, "scripts/vla_box.py", "box", "--model", "camera_only", "--inr-per-hour", "44", "--max-inr", "2000"], cwd=ROOT, capture_output=True, text=True)
-    assert r.returncode == 2 and "1450" in r.stdout
+    assert r.returncode == 2 and "300" in r.stdout
 
 
 # ---- speech

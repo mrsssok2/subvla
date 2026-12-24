@@ -1,0 +1,23 @@
+# Overnight chains (scripts/chain.py). A step runs only when everything in `needs` is done. Hours are upper limits.
+# result: the step's own summary.json. It counts as passed when that file is new and says ok (or result: PASS).
+night1:                         # does everything work together, before any money is spent?
+  hours: 8
+  steps:
+    r1:       {run: [scripts/run_r1.sh], result: results/r1/summary.json, hours: 1.5, needs: []}
+    expert:   {run: [scripts/run_r2.sh], result: results/r2/summary.json, hours: 3, needs: [r1]}
+    unity:    {run: [scripts/run_unity.sh, --self-test], result: results/unity_self_test/summary.json, hours: 0.7, needs: []}
+    motion:   {run: [scripts/run_demos.sh, motion, results/samples, --per-skill, "4"], result: results/samples/summary.json, hours: 1, needs: [r1]}
+    pictures: {run: [scripts/run_demos.sh, pictures, results/samples, --per-skill, "4"], result: results/samples/summary.json, hours: 1.5, needs: [motion]}
+    looks:    {run: [scripts/run_unity.sh, --demos, results/samples, --hours, "0.5"], result: results/samples/unity/summary.json, hours: 1, needs: [unity, pictures]}
+    format:   {run: [.venv/bin/python, scripts/check_vla_image.py, results/samples], result: null, hours: 0.5, needs: [pictures]}
+night2:                         # all demonstrations. The motion part replaces the rented box C1 (no rupees)
+  hours: 12
+  steps:
+    motion:   {run: [scripts/run_demos.sh, motion, results/demos], result: results/demos/summary.json, hours: 8, needs: []}
+    pictures: {run: [scripts/run_demos.sh, pictures, results/demos], result: results/demos/summary.json, hours: 8, needs: [motion]}
+    looks:    {run: [scripts/run_unity.sh, --demos, results/demos, --hours, "4"], result: results/demos/unity/summary.json, hours: 5, needs: [pictures]}
+night3:                         # development test with the trained models, and how long the exam will take
+  hours: 6
+  steps:
+    vla:      {run: [scripts/run_dev.sh, vla], result: results/dev/vla/dev_summary.json, hours: 4, needs: []}
+    baseline: {run: [scripts/run_dev.sh, baseline], result: results/dev/baseline/dev_summary.json, hours: 2, needs: []}

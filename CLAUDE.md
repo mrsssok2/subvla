@@ -28,7 +28,7 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
    - Take `~/projects/.gpu_lock` for the whole run with `scripts/gpu_lock.sh` (identical copy of the shared script).
    - Heavy means Gazebo, Unity, GPU, Docker builds and long CPU jobs. An empty `docker ps` does not mean the machine is free.
    - No heavy run until the user says the machine is free.
-4. **VLA training on Vast.ai only, never on this laptop.** Total budget ₹1,450. Before every cloud step, show the live price
+4. **VLA training on Vast.ai only, never on this laptop.** Total budget: **₹300** (user 2026-12-24: credit $4.31, about ₹360, keep ₹60 spare; it was ₹1,450). Before every cloud step, show the live price
    and the maximum cost and wait for the user's OK. The script measures speed first and stops itself at the limit.
 5. **Heavy runs are one command.** `scripts/run_<name>.sh` runs unattended, can resume, and always writes `SUMMARY.md` and
    `summary.json`, also after a failure.
@@ -59,6 +59,7 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
 - VLA dry run without Gazebo or GPU: `.venv/bin/python scripts/vla_record.py motion --out DIR --sim toy --workers 6 --per-skill 2`, the same with
   `pictures`, then `.venv/bin/python scripts/check_vla_image.py DIR` (real LeRobot code, CPU). Speech: `.venv/bin/python scripts/check_speech.py`
 - Unity: `.venv/bin/python scripts/check_unity.py` (compiles, starts no Unity). Unity runs (heavy, lock): `scripts/run_unity.sh --self-test`, then `--demos DIR`
+- Nights: `scripts/run_night.sh night1` (all commands: `docs/runbook.md`)
 - Exam format check (the user runs it; prints only rule and case id): `.venv/bin/python scripts/check_heldout.py heldout/<suite>.yaml`
 
 ## Machine
@@ -81,7 +82,9 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - User 2026-12-24: a stuck valve counts as known from 89 % of the torque limit (was 90 %; stricter).
 - 2026-12-24: **A6 done:** VLA pipeline and spoken orders (`docs/vla.md`). Tested offline with stand-in models and a tiny random SmolVLA on the
   CPU. NO model is trained, nothing of A6 has run in Gazebo or on a GPU. Flags `vla` and `spoken_input` are off.
-- 2026-12-24: **A7 done:** Unity training pictures (`docs/unity.md`). C# compiles and the formulas match, but Unity has NEVER been started and no picture
-  exists. Flag `unity_images` is off. `work_dir` in `config/unity.yaml` (a Windows folder) is the user's to set.
-- Next: A8 (one-command runs and runbook), after the user's go.
+- 2026-12-24: **A7 done:** Unity training pictures (`docs/unity.md`). Self-test passed in the real Unity: 48 pictures, at worst 0.92 of
+  255 off (limit 3.0). Flag `unity_images` is off. Working folder: `C:\subvla_unity` (user's choice).
+- 2026-12-24: **A8 done:** `docs/runbook.md`, night chains (`scripts/run_night.sh`), development suites and rehearsal (`scripts/run_dev.sh`).
+- User 2026-12-24, for the hours without them: CPU work and Gazebo/GPU dev runs under the lock are approved. NOT: Vast spending, freeze, held-out exam,
+  rule or threshold changes, push, deleting data. Small decisions go to `docs/decisions_log.md`, the result to `docs/status_for_mahadev.md`.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
