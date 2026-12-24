@@ -10,3 +10,4 @@ exam, opening `heldout/`, changing an approved rule or threshold, pushing, delet
 | 4 | Development suites have the exam's size (114 cases), one run | Only then the time projection for the exam is honest, and rare case kinds get tried |
 | 5 | R2 uses seeds 200 to 209, never used before | The teacher and baseline were tuned on lower seeds |
 | 6 | `vla_box.py` refuses limits above ₹300 | The user's new budget |
+| 7 | A second working copy in `results/wt` (branch `wip/baseline`) for changes while Gazebo runs | The container reads the main folder live. Editing it during a run would mix two versions |
