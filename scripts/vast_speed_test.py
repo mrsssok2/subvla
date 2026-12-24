@@ -109,8 +109,11 @@ def note_paid(out, ident, inr):
     f.write_text(json.dumps([*(json.loads(f.read_text()) if f.exists() else []), {"box": ident, "inr": inr}], indent=1))
 
 
-def login(ident, a, info, wait=480, load=900):
-    """Waits for the box and logs in. Running but no login for 8 minutes (it installs the login service first): give up, that costs money (SV-INC-2026-12-24-29). Loading costs nothing."""
+READY = 600                                     # seconds from renting to login and Hugging Face, else the box goes (user, 2026-12-24)
+
+
+def login(ident, a, info, until):
+    """Waits for the box and logs in. Not in time: give up, waiting costs money (SV-INC-2026-12-24-29)."""
     t0, running = time.time(), None
     while True:
         state = vast("show", "instance", ident, check=False) or {}
@@ -129,10 +132,8 @@ def login(ident, a, info, wait=480, load=900):
                 if r.returncode == 0:
                     return who, port
                 info["login"].append(r.stderr.strip()[-200:])
-            if time.time() - running > wait:
-                raise Stop("the box runs, but the login does not work")
-        elif time.time() - t0 > load:
-            raise Stop("the box is still loading")
+        if time.time() > until:
+            raise Stop("the box runs, but the login does not work" if running is not None else "the box is still loading")
         time.sleep(a.poll)
 
 
@@ -195,11 +196,14 @@ def run(a):
         ident = made["new_contract"]
         print(f"box {ident} rented", flush=True)
         key = ["-i", str(a.key.with_suffix(""))]
-        who, port = login(ident, a, info)
+        who, port = login(ident, a, info, t0 + READY)
         info["start_minutes"] = round((time.time() - t0) / 60, 1)
         go = lambda cmd, **k: subprocess.run(["ssh", *SSH, *key, "-p", port, who, cmd], timeout=max(5, left()), **k)
         test = "import sys, urllib.request as u; [u.urlopen(x, timeout=20).read(100) for x in sys.argv[1:]]"
-        if go(f"{PATH}python3 -c '{test}' {NEEDS} && mkdir -p /workspace", capture_output=True).returncode:
+        r = subprocess.run(["ssh", *SSH, *key, "-p", port, who, f"{PATH}python3 -c '{test}' {NEEDS} && mkdir -p /workspace"], capture_output=True, text=True,
+                           timeout=max(30, t0 + READY - time.time()))
+        if r.returncode:
+            info["network_error"] = r.stderr.strip()[-400:]
             raise Stop("the box cannot reach Hugging Face or PyPI")
         t1 = time.time()
         if subprocess.run(["scp", *SSH, *key, "-P", port, str(tar), f"{who}:/workspace/subvla_upload.tar"], timeout=max(5, left())).returncode:
@@ -209,8 +213,12 @@ def run(a):
         rest = a.max_inr - (time.time() - t0) / 3600 * p["inr_h"] - p["once_inr"]
         work = (f"{PATH}cd /workspace && echo '{want}  subvla_upload.tar' | sha256sum -c && tar -xf subvla_upload.tar && mkdir -p subvla && tar -xf code.tar -C subvla && cd subvla && "
                 f"python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour {p['inr_h']} --max-inr {rest:.0f} --pilot")
-        code = go(work).returncode
-        subprocess.run(["scp", "-r", *SSH, *key, "-P", port, f"{who}:/workspace/subvla/runs/*.json", f"{who}:/workspace/subvla/runs/*.log", str(a.out)], timeout=max(5, min(120, left())))
+        try:
+            code = go(work).returncode
+        except subprocess.TimeoutExpired:
+            code = "time limit"
+        for what in ("json", "log"):            # also after a failure: they say why
+            subprocess.run(["scp", "-r", *SSH, *key, "-P", port, f"{who}:/workspace/subvla/runs/*.{what}", str(a.out)], timeout=60)
         info["exit_code"] = code
         info["result"] = "OK" if code == 0 else "FAILED"
         if code == 0:
@@ -222,9 +230,9 @@ def run(a):
     except KeyboardInterrupt:
         info["result"] = "STOPPED by the user"
     finally:
-        if ident is not None and info["result"] != "OK":
+        for name, more in (("box", []), ("host", ["--daemon-logs"])) if ident is not None else ():
             try:                                # free, and the only way to see what went wrong inside
-                (a.out / f"box_{ident}.log").write_text(vast("logs", ident, "--tail", 300, raw=False, check=False))
+                (a.out / f"{name}_{ident}.log").write_text(vast("logs", ident, "--tail", 300, *more, raw=False, check=False))
             except (Stop, subprocess.TimeoutExpired):
                 pass
         boxes = [ident] if ident is not None else ours(vast("show", "instances", check=False) or [])

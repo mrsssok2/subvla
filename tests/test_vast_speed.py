@@ -37,6 +37,7 @@ import os, sys
 mode = os.environ.get("FAKE_MODE", ""); open(os.environ["FAKE_DIR"] + "/calls.txt", "a").write("ssh " + sys.argv[-1][:400] + "\\n")
 if sys.argv[-1] == "true" and mode == "no_login": print("Permission denied (publickey).", file=sys.stderr); sys.exit(255)
 if "urlopen" in sys.argv[-1] and mode == "no_hub": sys.exit(1)
+if "vla_box.py" in sys.argv[-1] and mode == "job_hangs": __import__("time").sleep(20)
 if "vla_box.py" in sys.argv[-1]: sys.exit(1 if mode == "job_fails" else 0)
 '''
 SCP = '''#!{py}
@@ -91,6 +92,13 @@ def test_a_box_that_cannot_be_deleted_is_shouted_about(world, monkeypatch, capsy
     assert code == 1 and not info["deleted"] and "MAY STILL BE RUNNING" in capsys.readouterr().out
 
 
+def test_a_job_cut_off_by_the_time_limit_still_leaves_its_logs(world, monkeypatch):
+    real = V.subprocess.run
+    monkeypatch.setattr(V.subprocess, "run", lambda cmd, **k: real(cmd, **(k | {"timeout": 1} if "vla_box.py" in str(cmd[-1]) else k)))
+    code, info, boxes = go(world, monkeypatch, "job_hangs")
+    assert code == 1 and boxes == [] and info["exit_code"] == "time limit" and (world / "out/summary.json").exists()
+
+
 def test_a_box_without_hugging_face_is_given_back_before_the_upload(world, monkeypatch):
     code, info, boxes = go(world, monkeypatch, "no_hub")
     calls = (world / "calls.txt").read_text()
@@ -110,7 +118,7 @@ def test_a_box_that_refuses_the_login_is_given_back_soon_and_says_why(world, mon
     monkeypatch.setattr(V.time, "time", lambda: t[0])
     monkeypatch.setattr(V.time, "sleep", lambda s: t.__setitem__(0, t[0] + 10))
     code, info, boxes = go(world, monkeypatch, "no_login")
-    assert code == 1 and boxes == [] and "login" in info["result"] and "Permission denied" in info["login"][0] and info["minutes_rented"] < 11
+    assert code == 1 and boxes == [] and "login" in info["result"] and "Permission denied" in info["login"][0] and 9 < info["minutes_rented"] < 11
     assert "what the box printed" in (world / "out/box_77.log").read_text()
 
 
