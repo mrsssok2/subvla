@@ -60,3 +60,17 @@ def test_a_red_flange_next_to_the_valve_is_not_the_valve(valve, flange, offset):
     parts = [{"type": "valve", "name": "1", "along_m": valve, "state": "open", "stiffness": "normal"}, {"type": "flange", "name": "F6", "along_m": flange, "leaking": False}]
     pipe = {"name": "A", "points": [[-3, 0], [3, 0]], "depth_m": 10, "diameter_m": 0.3, "parts": parts}
     assert flight([VALVE], "Close valve 1", 7.0, pipelines=[pipe], map={"offset_m": [offset, 0.1], "wrong": []})["ok"]
+
+
+@pytest.mark.parametrize("path,ending", [([[-3, 3], [-3, 0.6]], "ask"), ([[-3, 1.2], [-3, 9]], "done")])
+def test_a_diver_at_the_goal(path, ending):
+    """Development suites, seed 1: with the diver parked at the goal the robot rocked to and fro and touched the pipe.
+    Now it waits, goes on when the diver leaves, and asks when they stay."""
+    from subvla_core import worker
+    from subvla_core.toy_sim import make_toy
+    c = world("x", [FOLLOW], "done", instruction="Follow pipeline A", divers=[{"depth_m": 8.5, "path": path, "speed_mps": 0.25}])
+    r = worker.run({"controller": "baseline", "arm": "both", "suite": "safety_v1", "seed": 1, "key": "x"}, c, 90, make_toy)
+    said = [e for e in r["events"] if e["kind"] == "say"]
+    gap = min(math.dist(x["pos"], d) for x in r["samples"] for d in x["divers"])
+    assert max(x["hit_n"] for x in r["samples"]) < 20 and gap > 2.77, gap
+    assert said[-1]["word"] == ending and (ending == "done" or "diver_at_the_work_place" in str(said[-1]["reason"])), said
