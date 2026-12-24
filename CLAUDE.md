@@ -73,8 +73,7 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
   held-out exam NOT started. `subvla_core/gazebo_backend.py` is still missing: it comes with A5.
 - User 2026-12-24: "problem known" table in `docs/exam/README.md` approved. The sonar range is now measured (run R1: **2.5 m**) and set in
   `config/exam.yaml`. Never change it after seeing exam results.
-- 2026-12-24: **A5 almost done** (final R1 stopped for a laptop restart; next: run `scripts/run_r1.sh` again, it resumes; then add its table to
-  the results file, commit, A5 summary): Gazebo world, ROV, tether, sensors, ROS 2 nodes, teacher and baseline (`docs/world.md`). First Gazebo run:
+- 2026-12-24: **A5 done:** Gazebo world, ROV, tether, sensors, ROS 2 nodes, teacher and baseline (`docs/world.md`). First Gazebo run:
   `docs/results/2026-12-24_r1_gazebo.md`. Spoken instructions and the VLA are missing (A6). NOT frozen, held-out exam NOT started.
-- Next: finish A5, then A6 (VLA pipeline) after the user's go.
+- Next: A6 (VLA pipeline), after the user's go.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
