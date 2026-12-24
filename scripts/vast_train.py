@@ -13,6 +13,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,7 @@ SAVE_S = 300                        # a checkpoint about every 5 minutes
 MEASURE_S = 600                     # from the box running to the measured speed
 KEEP = 3                            # small checkpoints per model on this laptop, plus the final one (user, 2026-12-24)
 DISK_FREE = 20 * 1024**3            # C: below this: stop cleanly (user, 2026-12-24)
-SILENT_START_S = 1200               # no contact and the speed not even known: give the box back. Later the training goes on without contact (user, 2026-12-24)
+QUIET_S = 900                       # no sign of life for this long, neither directly nor through Vast's API: the box goes. A VPN drop alone never (user, 2026-12-24)
 GB_IN, GB_OUT = 6.0, 13.0           # traffic: image, packages, base model, data / small checkpoints (ESTIMATE)
 SLOWER = 1.10                       # saving, start of the program (ESTIMATE), on top of the measured time per step
 FIXED_H = 0.35                      # last checkpoint home over the slow VPN, start of the programs, per run (ESTIMATE)
@@ -54,24 +55,53 @@ def choose(seconds, hours):
     return None if fit < FEWEST else min(fit, MOST)
 
 
-def missing(ident, before):
-    """How many times in a row Vast's own list says that the box does not run. No answer from Vast (no internet here) says nothing about the box."""
-    try:
-        rows = V.vast("show", "instances", check=False)
-    except (V.Stop, subprocess.TimeoutExpired, OSError):
-        return 0
-    return before + 1 if isinstance(rows, list) and not any(r["id"] == ident and r.get("actual_status") == "running" for r in rows) else 0
+class Watch:
+    """Contact with the box while the direct connection is down (VPN). Vast's API on port 443 counts as contact (user, 2026-12-24): its log shows the
+    sign of life that the box writes every 20 seconds, and what the training is doing."""
+    def __init__(self, ident, quiet_s):
+        self.ident, self.quiet_s, self.beat, self.state, self.gone, self.looked = ident, quiet_s, None, {}, 0, 0
+        self.contact = self.last_direct = time.time()
 
+    def direct(self):
+        self.contact = self.last_direct = time.time()
+        self.gone = 0
 
-def silent(gone, waited, measured, left_s):
-    """Why the box must go although it does not answer, or None: keep it, the training goes on in there and we connect again. The money cap always counts."""
-    if gone >= 3:
-        return "the box is gone or stopped"
-    if left_s < 60:
-        return "the money for this run is used up"
-    if not measured and waited > SILENT_START_S:
-        return "no connection and no measured speed"
-    return "less than 20 GB free on C:" if not disk_ok() else None
+    def look(self):
+        """Asks Vast. Returns what it learned, in words."""
+        t = time.time()
+        try:
+            rows = V.vast("show", "instances", check=False)
+            text = V.vast("logs", self.ident, "--tail", 60, raw=False, check=False) if isinstance(rows, list) else ""
+        except (V.Stop, subprocess.TimeoutExpired, OSError):
+            rows = None
+        now = time.time()
+        if not isinstance(rows, list):          # no internet here at all: that says nothing about the box, and it could not be deleted either
+            self.contact += now - max(self.looked, self.contact)
+            self.looked = now
+            return "Vast does not answer either, waiting for the internet"
+        self.looked = now
+        self.gone = 0 if any(r["id"] == self.ident and r.get("actual_status") == "running" for r in rows) else self.gone + 1
+        beats, states = re.findall(r"SUBVLA (\d\d:\d\d:\d\d) RAM", text), re.findall(r"SUBVLA STATE (\{.*\})", text)
+        if beats and beats[-1] != self.beat:
+            self.beat, self.contact = beats[-1], t
+        for x in states[-1:]:
+            try:
+                self.state = json.loads(x)
+            except ValueError:
+                pass
+        return f"Vast sees the box: {self.state.get('phase')} {self.state.get('model', '')} step {self.state.get('step', '-')}, sign of life {self.beat} UTC"
+
+    def verdict(self, left_s):
+        """Why the box must go although the direct connection is down, or None. A VPN drop alone is never a reason."""
+        if left_s < 60:
+            return "the money for this run is used up"
+        if self.gone >= 3:
+            return "the box is gone or stopped"
+        if self.state.get("phase") == "stopped" and time.time() - self.last_direct > self.quiet_s:      # until then its last progress may still come home
+            return f"the box says: {self.state.get('why')}"
+        if time.time() - self.contact > self.quiet_s:
+            return "no sign of life from the box, neither directly nor through Vast"
+        return None if disk_ok() else "less than 20 GB free on C:"
 
 
 def save_every(steps):
@@ -176,6 +206,15 @@ def which(here, parts, final):
     return next((s for s in here if s in parts), newest)
 
 
+def on_box(link):
+    """The newest small checkpoint of every model on the box: {model: step}."""
+    names = (link.ask("ls /workspace/subvla/runs/light 2>/dev/null") or "").split()
+    steps = {}
+    for m, s in (n[:-4].rsplit("_", 1) for n in names if n.endswith(".tar")):
+        steps[m] = max(int(s), steps.get(m, 0))
+    return steps
+
+
 def fetch(link, out, final, patience=240):
     """Brings a checkpoint of every model home."""
     lines = link.ask("cd /workspace/subvla/runs/light 2>/dev/null && for f in *.tar; do echo \"$f $(stat -c %s $f) $(cat ${f%.tar}.sha)\"; done")
@@ -243,28 +282,35 @@ def run(a):
         for m, (s, f) in zip(MODELS, have):
             if f:
                 puts.append(link.start_put(f, f"resume_{m}.tar", sha(f)))
-        seen, unpacked, told, gone, said = time.time(), False, None, 0, 0
+        seen, unpacked, told, said, watch = time.time(), False, None, 0, Watch(ident, a.quiet_s)
         while True:
             text = link.ask("cat /workspace/subvla/runs/state.json 2>/dev/null; true")
             if text is None:
                 info["lost_connections"] = info.get("lost_connections", 0) + 1
-                gone = missing(ident, gone)
-                if why := silent(gone, time.time() - seen, told is not None, left()):
+                if time.time() - watch.looked > a.quiet_s / 20:
+                    words = watch.look()
+                    if time.time() - said > min(300, a.quiet_s / 3):
+                        said = time.time()
+                        print(time.strftime("%H:%M:%S"), f"no direct connection for {(said - seen) / 60:.1f} min (VPN?), downloads pause. {words}", flush=True)
+                if why := watch.verdict(left()):
                     raise V.Stop(why)
-                if time.time() - said > 120:
-                    said = time.time()
-                    print(time.strftime("%H:%M:%S"), f"no contact for {(time.time() - seen) / 60:.0f} min (VPN?). The box is kept, trying again", flush=True)
                 time.sleep(a.poll)
                 continue
             try:
                 state = json.loads(text) if text else {}
             except ValueError:                  # cut off in the middle
                 continue
-            gone, seen = 0, time.time()
+            if said:
+                print(time.strftime("%H:%M:%S"), f"connected again after {(time.time() - seen) / 60:.1f} min, downloads go on", flush=True)
+            seen, said = time.time(), 0
+            watch.direct()
             if state != info.get("state"):
                 info["state"] = state
                 print(time.strftime("%H:%M:%S"), {k: v for k, v in state.items() if k != "at"}, flush=True)
             if state.get("phase") == "stopped":
+                end = time.time() + min(720, left() - 60)       # what it has learned so far comes home first
+                while time.time() < end and any(s > local(out, m)[0] for m, s in on_box(link).items()):
+                    fetch(link, out, info.get("steps"), max(30, min(240, end - time.time())))
                 raise V.Stop(f"the box says: {state.get('why')}")
             if not disk_ok():
                 raise V.Stop("less than 20 GB free on C:")
@@ -345,6 +391,7 @@ def main():
     p.add_argument("--spent", type=Path, default=ROOT / "results/speed_test", help="folder with spent.json, the ledger of all rentals")
     p.add_argument("--key", type=Path, default=ROOT / "results/tools/vast_key.pub")
     p.add_argument("--poll", type=float, default=10)
+    p.add_argument("--quiet-s", type=float, default=QUIET_S)
     p.add_argument("--save-s", type=float, default=SAVE_S)
     p.add_argument("--box-args", default="")
     p.add_argument("--pretend", action="store_true", help="rehearsal: only with the pretend Vast of check_vast_local.py")

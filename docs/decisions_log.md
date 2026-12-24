@@ -30,3 +30,7 @@ dies. No more separate speed tests. Start only after the conversion and all test
 
 **User, 2026-12-24:** the training goes over Proton VPN (US server). Check the ports through it before renting. If the VPN drops: the training goes on in the box, connect again, do
 not restart. So the earlier limit "15 minutes without contact" is gone; the ₹250 cap and the clock inside the box still count.
+
+**User, 2026-12-24:** a VPN drop must never delete a box that is still training. Contact through Vast's API (port 443: status, logs) counts as contact. The 15-minute rule deletes only
+if the API cannot reach the box either, or the training itself stopped. Downloads pause and go on later. My reading of two cases the user did not name: if Vast's API itself does not
+answer (no internet here), nothing is decided until it does, because the box could not be deleted then anyway; and a box with FINISHED models waits for the VPN, up to the ₹250 cap.

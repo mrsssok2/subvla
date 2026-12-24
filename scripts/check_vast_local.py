@@ -45,7 +45,7 @@ elif a[:2] == ["destroy", "instance"]:
 '''
 
 
-CUT = "pkill -STOP -o -x sshd; for p in $(pgrep -x sshd | tail -n +2); do kill $p; done; sleep 30; pkill -CONT -o -x sshd"
+CUT = "pkill -STOP -o -x sshd; for p in $(pgrep -x sshd | tail -n +2); do kill $p; done; sleep SECONDS; pkill -CONT -o -x sshd"
 
 
 def gpu_box(t):
@@ -65,24 +65,27 @@ def rehearse_training(t, env):
         (t / "data" / kind / "x.bin").write_bytes(os.urandom(mb * 1_000_000))
     T.pack(t / "data", t / "up")
     cmd = [sys.executable, str(ROOT / "scripts/vast_train.py"), "run", "--pretend", "--upload", str(t / "up"), "--out", str(t / "out"), "--spent", str(t), "--key", str(t / "key.pub"),
-           "--poll", "2", "--save-s", "11", "--box-args=--rehearsal"]
+           "--poll", "2", "--quiet-s", "50", "--save-s", "11", "--box-args=--rehearsal"]
     inside = lambda c: subprocess.run(["docker", "exec", "subvla_pretend_box", "bash", "-c", c], capture_output=True, text=True)
     good = []
     for part in ("first box", "second box"):
         with open(t / "log.txt", "w") as f:
             p = subprocess.Popen(cmd + (["--resume"] if part == "second box" else []), env=env, stdout=f, stderr=subprocess.STDOUT)
-            cut = False
+            cut = hung = False
             while p.poll() is None:
                 time.sleep(2)
                 state = inside("cat /workspace/subvla/runs/state.json").stdout
                 if part == "first box" and not cut and '"step": 3' in state:
-                    (t / "hang").touch()
-                    cut = bool(inside(CUT))
+                    cut = bool(inside(CUT.replace("SECONDS", "100")))           # the VPN is down for twice the 15-minute rule (here 50 s), Vast answers
+                if part == "first box" and cut and not hung and '"model": "camera_only"' in state and '"step": 2' in state:
+                    (t / "hang").touch()        # now Vast does not answer either
+                    hung = bool(inside(CUT.replace("SECONDS", "20")))
                 if part == "first box" and '"model": "camera_only"' in state and '"step": 5' in state:
                     subprocess.run(["docker", "rm", "-f", "subvla_pretend_box"], capture_output=True)
         info = json.loads((t / "out/summary.json").read_text())
         print(f"--- {part}:", (t / "log.txt").read_text()[-3500:])
-        good += [info["deleted"], info.get("lost_connections", 0) > 0 and "gone" in info["result"] and info["checkpoints_here"]["camera_only"] > 0] if part == "first box" else \
+        text = (t / "log.txt").read_text()
+        good += [info["deleted"], cut, hung, "Vast sees the box: training" in text, "connected again" in text, info.get("lost_connections", 0) > 0 and "gone" in info["result"] and info["checkpoints_here"]["camera_only"] > 0] if part == "first box" else \
                 [info["deleted"], info["result"] == "OK", info["resumed_from"][0] == info["steps"], 0 < info["resumed_from"][1] < info["steps"], set(info["checkpoints_here"].values()) == {info["steps"]}]
     # the weights at home are the trained ones, and the frozen ones come back from the base model
     test = ("import sys, json; sys.path.insert(0, '/repo'); from pathlib import Path; from safetensors.torch import load_file, save_file; import torch; from scripts.vla_run import unpack_light\n"

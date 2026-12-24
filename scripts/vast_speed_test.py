@@ -155,10 +155,12 @@ def login(ident, a, info, until):
 JOB = """cd /workspace && (bash job.sh; echo $? > job.exit) > job.out 2>&1 &
 while [ ! -f /workspace/job.exit ]; do
   sleep 20; echo "SUBVLA $(date -u +%T) RAM free MB $(free -m | awk '/Mem/ {print $7}'), GPU $(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader 2>&1 | head -1)"
+  echo "SUBVLA STATE $(cat /workspace/subvla/runs/state.json 2>/dev/null)"
   f=$(ls -t /workspace/subvla/runs/*.log /workspace/job.out 2>/dev/null | head -1); echo "$f: $(tail -c 200 $f | tr '\\r\\n' '  ')"
 done
 tail -c 1500 /workspace/job.out; for f in /workspace/subvla/runs/*.log; do echo "== $f"; tail -c 1500 $f; done
 echo "SUBVLA SUMMARY $(tr -d '\\n' < /workspace/subvla/runs/summary.json)"
+while sleep 20; do echo "SUBVLA $(date -u +%T) RAM: job ended, results wait here"; echo "SUBVLA STATE $(cat /workspace/subvla/runs/state.json 2>/dev/null)"; done
 """
 
 

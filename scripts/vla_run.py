@@ -181,10 +181,10 @@ class Run(Box):
             self.check()
             self.say(phase="measuring")
             self.measure()
-            self.wait_for("go.json", 20)
+            self.wait_for("go.json", 30)
             go = json.loads((self.up / "go.json").read_text())
             end = self.clock() + go["hours"] * 3600
-            self.wait_for("full.READY", 90)
+            self.wait_for("full.READY", 45)
             for model in go["models"]:
                 self.train_one(model, go, end)
                 self.say(finished=[*self.state.get("finished", []), model])

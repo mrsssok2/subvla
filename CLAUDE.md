@@ -92,7 +92,7 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - User 2026-12-24: paid Vast speed test approved, **at most ₹45**, only after the demos are recorded and checked (`scripts/vast_speed_test.py`), box deleted right
   after. Four attempts, no speed measured, $0.365 (about ₹31): SV-INC-2026-12-24-28 to 31. The Vast key is saved and works.
 - User 2026-12-24, **full training approved: hard cap ₹250 for everything spent on Vast**, Unity pictures in half the demos, a replacement box under the same cap,
-  no box in China, box deleted at the end and after any failure (`scripts/vast_train.py`). Last 3 checkpoints per model plus the final ones on the laptop, stop if C: is
+  a VPN drop never deletes a training box (contact through Vast's API counts; 15 minutes without any sign of life or a stopped training do), no box in China, box deleted at the end and after any failure (`scripts/vast_train.py`). Last 3 checkpoints per model plus the final ones on the laptop, stop if C: is
   under 20 GB free.
 - User 2026-12-24: Unity pictures for ALL training demos approved: under the lock, after the demo recording is finished, never at the same time.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.

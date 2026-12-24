@@ -1,6 +1,7 @@
 """The full training run with a made-up Vast: money, the user's yes, deleting. Files and checkpoints: scripts/check_vast_local.py --train (real container)."""
 import json
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -66,24 +67,59 @@ def test_no_box_from_a_network_that_blocks_the_ports(world, monkeypatch, capsys)
     assert T.main() == 1 and "blocks high port" in capsys.readouterr().out and "create" not in (world / "calls.txt").read_text()
 
 
-def test_a_dropped_vpn_keeps_the_box_but_never_over_the_cap(monkeypatch):
+class Cloud:
+    """Vast's API: running or not, a new sign of life or not, or no answer at all."""
+    def __init__(self):
+        self.t, self.on, self.alive, self.up, self.phase = 0.0, True, True, True, "training"
+
+    def __call__(self, what, *a, **k):
+        if not self.on:
+            self.t += 90
+            raise T.subprocess.TimeoutExpired("vastai", 90)
+        if what == "show":
+            return [{"id": 77, "actual_status": "running" if self.up else "exited"}]
+        s = int(self.t) if self.alive else 0
+        return f"SUBVLA {s // 3600 % 24:02d}:{s // 60 % 60:02d}:{s % 60:02d} RAM free MB 7, GPU 9\nSUBVLA STATE " + json.dumps({"phase": self.phase, "step": s, "why": "x"})
+
+
+@pytest.fixture
+def cloud(monkeypatch):
+    c = Cloud()
+    monkeypatch.setattr(T.V, "vast", c)
     monkeypatch.setattr(T, "disk_ok", lambda: True)
-    assert T.silent(0, 3 * 3600, True, 5000) is None                    # three hours without contact: the training goes on
-    assert "money" in T.silent(0, 100, True, 30) and "gone" in T.silent(3, 100, True, 5000)
-    assert T.silent(0, 600, False, 5000) is None and "speed" in T.silent(0, 1300, False, 5000)
-    monkeypatch.setattr(T, "disk_ok", lambda: False)
-    assert "C:" in T.silent(0, 10, True, 5000)
+    monkeypatch.setattr(T, "time", SimpleNamespace(time=lambda: c.t))
+    return c
 
 
-def test_no_answer_from_vast_is_not_a_missing_box(monkeypatch):
-    """Box 67801280: without the VPN a question to Vast hung for 90 s, and the program deleted a healthy box."""
-    def hangs(*a, **k):
-        raise T.subprocess.TimeoutExpired("vastai", 90)
-    monkeypatch.setattr(T.V, "vast", hangs)
-    assert T.missing(77, 2) == 0
-    for rows, n in ((None, 0), ([], 3), ([{"id": 77, "actual_status": "running"}], 0), ([{"id": 77, "actual_status": "exited"}], 3)):
-        monkeypatch.setattr(T.V, "vast", lambda *a, rows=rows, **k: rows)
-        assert T.missing(77, 2) == n
+def drop(c, w, seconds, left=99999):
+    """So long without the direct connection, a look every 45 s."""
+    end = c.t + seconds
+    while c.t < end:
+        c.t += 45
+        w.look()
+        if why := w.verdict(left):
+            return why
+
+
+def test_a_vpn_drop_never_deletes_a_training_box(cloud):
+    w = T.Watch(77, 900)
+    assert drop(cloud, w, 5 * 3600) is None and w.state["step"] > 10000                    # five hours, Vast's log shows life
+    cloud.on = False
+    assert drop(cloud, w, 3 * 3600) is None                                                # no internet at all: nothing can be known (SV-INC-2026-12-24-34)
+    cloud.on, cloud.phase = True, "done"
+    assert drop(cloud, w, 3600) is None                                                    # finished: the models wait for the VPN, up to the money cap
+
+
+def test_what_does_delete_the_box(cloud):
+    w = T.Watch(77, 900)
+    assert "money" in drop(cloud, w, 100, left=30)
+    cloud.alive = False
+    t = cloud.t
+    assert "no sign of life" in drop(cloud, w, 7200) and 850 < cloud.t - t < 1100          # Vast answers, but the box is silent: 15 minutes
+    cloud.alive, cloud.phase, w = True, "stopped", T.Watch(77, 900)
+    assert drop(cloud, w, 800) is None and "the box says" in drop(cloud, w, 400)            # 15 minutes for its last progress to come home
+    cloud.phase, cloud.up, w = "training", False, T.Watch(77, 900)
+    assert "gone" in drop(cloud, w, 900)
 
 
 def test_a_slow_line_still_brings_checkpoints_home(tmp_path):
