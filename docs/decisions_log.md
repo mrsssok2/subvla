@@ -27,3 +27,6 @@ above, 1 m beside). Reason: `find_leak_0181` starts 7.7 m above the pipe and is 
 
 **User, 2026-12-24:** full training yes: at most ₹250 in total, everything spent on Vast included; Unity pictures in half of the demos; a replacement box under the same cap if one
 dies. No more separate speed tests. Start only after the conversion and all tests. Keep the last 3 checkpoints per model and the final ones; stop cleanly under 20 GB free on C:.
+
+**User, 2026-12-24:** the training goes over Proton VPN (US server). Check the ports through it before renting. If the VPN drops: the training goes on in the box, connect again, do
+not restart. So the earlier limit "15 minutes without contact" is gone; the ₹250 cap and the clock inside the box still count.

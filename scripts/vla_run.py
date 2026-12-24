@@ -126,7 +126,7 @@ class Run(Box):
         if new is None or new.name == sent:
             return sent
         pack_light(new, base, self.light / f"{model}_{int(new.name):06d}.tar")
-        for old in sorted(self.light.glob(f"{model}_*.tar"))[:-2]:
+        for old in sorted(self.light.glob(f"{model}_*.tar"))[:-6]:           # 30 minutes: a slow download must be able to finish
             old.with_suffix(".sha").unlink()
             old.unlink()
         for old in new.parent.iterdir():
@@ -184,7 +184,7 @@ class Run(Box):
             self.wait_for("go.json", 20)
             go = json.loads((self.up / "go.json").read_text())
             end = self.clock() + go["hours"] * 3600
-            self.wait_for("full.READY", 40)
+            self.wait_for("full.READY", 90)
             for model in go["models"]:
                 self.train_one(model, go, end)
                 self.say(finished=[*self.state.get("finished", []), model])

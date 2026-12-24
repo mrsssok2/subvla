@@ -66,6 +66,40 @@ def test_no_box_from_a_network_that_blocks_the_ports(world, monkeypatch, capsys)
     assert T.main() == 1 and "blocks high port" in capsys.readouterr().out and "create" not in (world / "calls.txt").read_text()
 
 
+def test_a_dropped_vpn_keeps_the_box_but_never_over_the_cap(monkeypatch):
+    monkeypatch.setattr(T, "disk_ok", lambda: True)
+    assert T.silent(0, 3 * 3600, True, 5000) is None                    # three hours without contact: the training goes on
+    assert "money" in T.silent(0, 100, True, 30) and "gone" in T.silent(3, 100, True, 5000)
+    assert T.silent(0, 600, False, 5000) is None and "speed" in T.silent(0, 1300, False, 5000)
+    monkeypatch.setattr(T, "disk_ok", lambda: False)
+    assert "C:" in T.silent(0, 10, True, 5000)
+
+
+def test_a_slow_line_still_brings_checkpoints_home(tmp_path):
+    """0.38 MB/s over the VPN: a checkpoint needs 9 minutes, a new one comes every 5."""
+    assert T.which([300, 600, 900], {600}, 9000) == 600 and T.which([300, 600, 900], set(), 9000) == 900
+    assert T.which([600, 900], {300}, 9000) == 900 and T.which([8700, 9000], {8700}, 9000) == 9000
+    (tmp_path / "light").mkdir()
+
+    class Slow:
+        n = 0
+
+        def ask(self, cmd):
+            Slow.n += 1
+            return "\n".join(f"camera_sonar_{s * 300:06d}.tar 90 x" for s in range(max(1, Slow.n - 5), Slow.n + 1))       # one new checkpoint per look
+
+        def get(self, remote, dest, size, want, patience):
+            part = dest.with_name(dest.name + ".part")
+            part.write_bytes((part.read_bytes() if part.exists() else b"") + b"x" * 40)
+            if part.stat().st_size < size:
+                return False
+            part.rename(dest)
+            return True
+    for _ in range(12):
+        T.fetch(Slow(), tmp_path, 9000)
+    assert len(list((tmp_path / "light").glob("*.tar"))) == 3 and T.local(tmp_path, "camera_sonar")[0] >= 3000
+
+
 def test_the_port_check(monkeypatch):
     class Open:
         def close(self):

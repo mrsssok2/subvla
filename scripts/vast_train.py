@@ -33,10 +33,10 @@ SAVE_S = 300                        # a checkpoint about every 5 minutes
 MEASURE_S = 600                     # from the box running to the measured speed
 KEEP = 3                            # small checkpoints per model on this laptop, plus the final one (user, 2026-12-24)
 DISK_FREE = 20 * 1024**3            # C: below this: stop cleanly (user, 2026-12-24)
-SILENT_S = 900                      # no connection for this long: give the box back
+SILENT_START_S = 1200               # no contact and the speed not even known: give the box back. Later the training goes on without contact (user, 2026-12-24)
 GB_IN, GB_OUT = 6.0, 13.0           # traffic: image, packages, base model, data / small checkpoints (ESTIMATE)
 SLOWER = 1.10                       # saving, start of the program (ESTIMATE), on top of the measured time per step
-FIXED_H = 0.15                      # last checkpoint home, per run (ESTIMATE)
+FIXED_H = 0.35                      # last checkpoint home over the slow VPN, start of the programs, per run (ESTIMATE)
 
 
 def money(out):
@@ -52,6 +52,17 @@ def choose(seconds, hours):
     """Steps per model that fit into the hours, or None if fewer than FEWEST fit."""
     fit = int((hours - FIXED_H) * 3600 / (seconds * SLOWER) / 2 // 500 * 500)
     return None if fit < FEWEST else min(fit, MOST)
+
+
+def silent(gone, waited, measured, left_s):
+    """Why the box must go although it does not answer, or None: keep it, the training goes on in there and we connect again. The money cap always counts."""
+    if gone >= 3:
+        return "the box is gone or stopped"
+    if left_s < 60:
+        return "the money for this run is used up"
+    if not measured and waited > SILENT_START_S:
+        return "no connection and no measured speed"
+    return "less than 20 GB free on C:" if not disk_ok() else None
 
 
 def save_every(steps):
@@ -106,7 +117,7 @@ class Link:
     def start_put(self, src, name, want):
         """Uploads in the background, until the sha256 on the box is right."""
         me = " ".join(["ssh", *V.SSH, *self.key, "-p", self.port, self.who])
-        script = (f"for i in $(seq 60); do n=$({me} 'stat -c %s /workspace/{name}.part 2>/dev/null || echo 0') && tail -c +$((n+1)) '{src}' | {me} 'cat >> /workspace/{name}.part'; "
+        script = (f"for i in $(seq 400); do n=$({me} 'stat -c %s /workspace/{name}.part 2>/dev/null || echo 0') && tail -c +$((n+1)) '{src}' | {me} 'cat >> /workspace/{name}.part'; "
                   f"{me} 'cd /workspace && [ $(stat -c %s {name}.part) -ge {src.stat().st_size} ] && (echo \"{want}  {name}.part\" | sha256sum -c && mv {name}.part {name} || rm {name}.part)' && "
                   f"{me} 'test -f /workspace/{name}' && exit 0; sleep 5; done; exit 1")
         return subprocess.Popen(["bash", "-c", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -147,15 +158,27 @@ def disk_ok(path=Path("/mnt/c")):
     return shutil.disk_usage(path).free >= DISK_FREE
 
 
+def which(here, parts, final):
+    """Which of a model's checkpoints on the box to fetch: the final one at once, otherwise first finish the one that is half here. On a slow line
+    (0.4 MB/s over the VPN) a new one appears before the old one is home; always taking the newest would never finish any."""
+    newest = here[-1]
+    if final is not None and newest == final:
+        return newest
+    return next((s for s in here if s in parts), newest)
+
+
 def fetch(link, out, final, patience=240):
-    """Brings the newest checkpoint of every model home."""
+    """Brings a checkpoint of every model home."""
     lines = link.ask("cd /workspace/subvla/runs/light 2>/dev/null && for f in *.tar; do echo \"$f $(stat -c %s $f) $(cat ${f%.tar}.sha)\"; done")
     if not lines:
         return
-    newest = {}
+    there = {}
     for name, size, want in (x.split() for x in lines.splitlines() if len(x.split()) == 3):
-        newest[name.rsplit("_", 1)[0]] = (name, int(size), want)
-    for model, (name, size, want) in newest.items():
+        model, step = name[:-4].rsplit("_", 1)
+        there.setdefault(model, {})[int(step)] = (name, int(size), want)
+    for model, files in there.items():
+        parts = {int(f.name.split(".")[0].rsplit("_", 1)[1]) for f in (out / "light").glob(f"{model}_*.part")}
+        name, size, want = files[which(sorted(files), parts, final)]
         dest = out / "light" / name
         for f in (out / "light").glob(f"{model}_*.part"):
             if f.name != name + ".part":
@@ -211,17 +234,18 @@ def run(a):
         for m, (s, f) in zip(MODELS, have):
             if f:
                 puts.append(link.start_put(f, f"resume_{m}.tar", sha(f)))
-        seen, unpacked, told, gone = time.time(), False, None, 0
+        seen, unpacked, told, gone, said = time.time(), False, None, 0, 0
         while True:
             text = link.ask("cat /workspace/subvla/runs/state.json 2>/dev/null; true")
             if text is None:
                 info["lost_connections"] = info.get("lost_connections", 0) + 1
                 box = V.vast("show", "instances", check=False)
                 gone = gone + 1 if isinstance(box, list) and not any(r["id"] == ident and r.get("actual_status") == "running" for r in box) else 0
-                if gone >= 3:
-                    raise V.Stop("the box is gone or stopped")
-                if time.time() - seen > SILENT_S:
-                    raise V.Stop("no connection for too long")
+                if why := silent(gone, time.time() - seen, told is not None, left()):
+                    raise V.Stop(why)
+                if time.time() - said > 120:
+                    said = time.time()
+                    print(time.strftime("%H:%M:%S"), f"no contact for {(time.time() - seen) / 60:.0f} min (VPN?). The box is kept, trying again", flush=True)
                 time.sleep(a.poll)
                 continue
             gone, seen, state = 0, time.time(), json.loads(text) if text else {}
