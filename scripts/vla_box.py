@@ -136,7 +136,7 @@ class Box:
         return (self.clock() - self.t0) / 3600 * self.a.inr_per_hour
 
     def hours_left(self):
-        return (self.a.max_inr - self.spent()) / self.a.inr_per_hour - PACK_H
+        return (self.a.max_inr - self.spent()) / self.a.inr_per_hour - (0 if self.a.pilot else PACK_H)        # a pilot leaves nothing to pack
 
     def run(self, cmd, log, hours=None):
         """Runs a program, output into a file. Ends it (only this one) when the money is used up. Returns (exit code, cut off)."""
@@ -206,7 +206,12 @@ class Box:
                 "output_dir": str(self.runs / name), "job_name": name, **more}
         return [sys.executable, "scripts/vla_train.py", *(f"--{k}={v}" for k, v in args.items()), *(["--subvla.camera_only"] if self.a.model == "camera_only" else [])]
 
+    def gpu_works(self):
+        return subprocess.run([sys.executable, "-c", "import sys, torch; sys.exit(not torch.cuda.is_available())"], capture_output=True).returncode == 0
+
     def probe(self):
+        if not self.gpu_works():                # LeRobot would go on with the processor, slowly, while the box costs money
+            raise Stop("PyTorch finds no GPU")
         log = self.runs / f"probe_{self.a.model}.log"
         if not log.exists() or len(losses(log.read_text())) < 5:
             log.unlink(missing_ok=True)

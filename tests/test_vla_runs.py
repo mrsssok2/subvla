@@ -67,7 +67,7 @@ def test_pack_has_no_exam_files_and_refuses_toy_demos(tmp_path):
 class FakeBox(X.Box):
     """Programs take pretend time and write what the real ones would."""
     now = 1000.0
-    train_h, log, ends = 3.0, LOG, 0
+    train_h, log, ends, gpu = 3.0, LOG, 0, True
 
     def __init__(self, here, **a):
         here.mkdir(exist_ok=True)
@@ -76,6 +76,9 @@ class FakeBox(X.Box):
 
     def check(self):
         self.reader = "pyav"
+
+    def gpu_works(self):
+        return self.gpu
 
     def run(self, cmd, log, hours=None):
         if self.hours_left() <= 0:
@@ -171,6 +174,13 @@ def test_a_box_without_a_gpu_says_so(box, monkeypatch):
     monkeypatch.setattr(X.shutil, "which", lambda name: None)
     with pytest.raises(X.Stop, match="needs a GPU"):
         X.Box.check(b)
+
+
+def test_nothing_runs_on_the_processor_of_a_paid_box(box):
+    b = FakeBox(box)
+    b.gpu = False
+    assert b.go() == 1 and "finds no GPU" in b.info["result"] and not any("vla_train.py" in c[1] for c in b.did)
+    assert FakeBox(box, pilot=True).hours_left() > FakeBox(box).hours_left()
 
 
 def test_the_real_runner_ends_its_program_at_the_limit(box):
