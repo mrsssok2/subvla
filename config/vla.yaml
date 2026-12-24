@@ -28,6 +28,7 @@ train:
   batch: 64
   probe_steps: 100
   save_every: 2500
+  unity_share: 0.5              # share of training demos with Unity's camera pictures, if packed with --unity. ASSUMED; the plan wants at least 30 % Gazebo
 
 models:                         # inference
   image: gurdy3/vla:cuda        # existing image, read-only use

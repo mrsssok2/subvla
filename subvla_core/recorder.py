@@ -133,11 +133,13 @@ def make_pictures(demo, sim):
     return out.getvalue()
 
 
-def read_pictures(data, i):
-    """uint8 pictures of frame i."""
+def read_pictures(data, i, unity=None):
+    """uint8 pictures of frame i. unity: the demo's pictures_unity.zip, then both camera pictures come from there and only the sonar from `data`."""
     from PIL import Image
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        out = {n: np.asarray(Image.open(io.BytesIO(z.read(f"{n}_{i:04d}.jpg"))).convert("RGB")) for n in SHAPES}
+    out = {}
+    with zipfile.ZipFile(io.BytesIO(data)) as z, zipfile.ZipFile(io.BytesIO(unity or data)) as u:
+        for n in SHAPES:
+            out[n] = np.asarray(Image.open(io.BytesIO((z if n == "sonar" else u).read(f"{n}_{i:04d}.jpg"))).convert("RGB"))
     for n, img in out.items():
         if img.shape != SHAPES[n]:
             raise ValueError(f"{n}: picture {img.shape}")

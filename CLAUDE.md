@@ -58,6 +58,7 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
 - First Gazebo run (takes the lock): `scripts/run_r1.sh`, one part: `scripts/run_r1.sh --only hold`
 - VLA dry run without Gazebo or GPU: `.venv/bin/python scripts/vla_record.py motion --out DIR --sim toy --workers 6 --per-skill 2`, the same with
   `pictures`, then `.venv/bin/python scripts/check_vla_image.py DIR` (real LeRobot code, CPU). Speech: `.venv/bin/python scripts/check_speech.py`
+- Unity: `.venv/bin/python scripts/check_unity.py` (compiles, starts no Unity). Unity runs (heavy, lock): `scripts/run_unity.sh --self-test`, then `--demos DIR`
 - Exam format check (the user runs it; prints only rule and case id): `.venv/bin/python scripts/check_heldout.py heldout/<suite>.yaml`
 
 ## Machine
@@ -80,5 +81,7 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - User 2026-12-24: a stuck valve counts as known from 89 % of the torque limit (was 90 %; stricter).
 - 2026-12-24: **A6 done:** VLA pipeline and spoken orders (`docs/vla.md`). Tested offline with stand-in models and a tiny random SmolVLA on the
   CPU. NO model is trained, nothing of A6 has run in Gazebo or on a GPU. Flags `vla` and `spoken_input` are off.
-- Next: A7 (Unity C#), after the user's go.
+- 2026-12-24: **A7 done:** Unity training pictures (`docs/unity.md`). C# compiles and the formulas match, but Unity has NEVER been started and no picture
+  exists. Flag `unity_images` is off. `work_dir` in `config/unity.yaml` (a Windows folder) is the user's to set.
+- Next: A8 (one-command runs and runbook), after the user's go.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.

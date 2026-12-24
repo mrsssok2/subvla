@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-24: **approved by the user; blocks A0 to A6 done.** Research and sources: `docs/research.md`.
+Status 2026-12-24: **approved by the user; blocks A0 to A7 done.** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
@@ -47,7 +47,7 @@ point: tests pass and the work is committed. Phase B needs little Claude time be
 | A4 | **Exam runner**: hash check, freeze, 3 runs, resume, grading, report | A full fake exam passes; wrong hash, crash and restart all handled | 25-40 min |
 | A5 | **World, ROV, ROS 2 nodes**: pipes, flanges, leak, valves, divers, current, sonar, tether link, scripted teacher, **scripted baseline** (section 6) | Files parse; node logic passes against a fake simulator. **Not a physics result** | 45-75 min |
 | A6 | **VLA pipeline**: recorder, converter, training script, inference server, sensor dropout | Tiny fake dataset passes through every step that needs no GPU; NaN and shape checks | 40-60 min |
-| A7 | **Unity C# scripts**: replay recorded paths, water shader, caustics, image export | Python reference values for the water formula ready. C# is compiled once Unity 6.7 LTS (6000.7.1f1) is ready, expected 24 December | 30-45 min |
+| A7 | **Unity C# scripts**: replay recorded paths, water shader, caustics, image export | **Done 2026-12-24** (`docs/unity.md`): C# compiles, formulas match Python. Unity itself not started yet | 30-45 min |
 | A8 | **One-command runs** (section 4) and `docs/runbook.md` | Every command passes a dry run with fakes, including failure and resume | 20-30 min |
 
 Total about **4 to 6 hours of Claude time**. If time runs out, A7 is cut first: the project can train on Gazebo images alone.

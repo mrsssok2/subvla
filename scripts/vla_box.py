@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Training on a rented Vast box, with a hard rupee limit.
 
-  laptop: vla_box.py pack DEMOS                       -> results/upload/subvla_upload.tar + sha256 and the command for the box
+  laptop: vla_box.py pack DEMOS [--unity]             -> results/upload/subvla_upload.tar + sha256 and the command for the box
   box:    python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour 44 --max-inr 350 [--pilot]
           check, convert, 100 probe steps, projected cost (over the limit: refuses), train, pack the results. Same command again = continue.
+          --unity (needs the flag unity_images): a share of the training demos uses the camera pictures from Unity (config/vla.yaml, unity_share)
           --pilot: stops after the probe steps and the cost projection.
   laptop: vla_box.py unpack RESULTS.tar SHA256        -> models/vla/<model>/
 Every step needs the user's OK with the live price first (CLAUDE.md rule 4). The box must be DELETED by hand afterwards: storage keeps costing.
@@ -23,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from subvla_core.flags import flag  # noqa: E402
+from subvla_core.unity_scene import use_unity  # noqa: E402
 from subvla_core.vla_pilot import load_config  # noqa: E402
 
 CODE = ("subvla_core", "scripts", "config")     # never heldout/, docs or results
@@ -43,7 +46,9 @@ def sha(path):
 
 
 # ---- laptop
-def pack(demos, out, dry=False):
+def pack(demos, out, dry=False, unity=False):
+    if unity and not flag("unity_images"):
+        raise Stop("the flag unity_images is off")
     if (demos / "simulator.txt").read_text() != "gazebo" and not dry:
         raise Stop("these are toy demos: not for training")
     if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", *CODE], capture_output=True, text=True, check=True).stdout.strip() and not dry:
@@ -51,6 +56,9 @@ def pack(demos, out, dry=False):
     names = [n for k in ("train", "val") for n in (demos / f"{k}.txt").read_text().split()]
     if not names:
         raise Stop("no demos with pictures")
+    looks = [n for n in (demos / "train.txt").read_text().split() if use_unity(n, load_config()["train"]["unity_share"])] if unity else []
+    if unity and (not looks or not all((demos / "demos" / n / "pictures_unity.zip").exists() for n in looks)):
+        raise Stop("Unity pictures are missing: scripts/run_unity.sh --demos ...")
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", "-o", str(out / "code.tar"), "HEAD", "--", *CODE], check=True)
@@ -60,6 +68,11 @@ def pack(demos, out, dry=False):
         for n in names:
             for f in ("demo.json.gz", "pictures.zip"):
                 t.add(demos / "demos" / n / f, f"demos/{n}/{f}")
+        for n in looks:
+            t.add(demos / "demos" / n / "pictures_unity.zip", f"demos/{n}/pictures_unity.zip")
+        if looks:
+            (out / "unity.txt").write_text("".join(f"{n}\n" for n in looks))
+            t.add(out / "unity.txt", "unity.txt")
     (out / "MANIFEST.json").write_text(json.dumps({f: sha(out / f) for f in ("code.tar", "demos.tar")}))
     big = out / "subvla_upload.tar"
     with tarfile.open(big, "w") as t:
@@ -67,7 +80,7 @@ def pack(demos, out, dry=False):
             t.add(out / f, f)
     for f in ("code.tar", "demos.tar"):
         (out / f).unlink()
-    print(f"{big} ({big.stat().st_size / 1e9:.2f} GB, {len(names)} demos)\nsha256 {sha(big)}\n\nOn the box, in /workspace:\n"
+    print(f"{big} ({big.stat().st_size / 1e9:.2f} GB, {len(names)} demos, {len(looks)} with camera pictures from Unity)\nsha256 {sha(big)}\n\nOn the box, in /workspace:\n"
           f"  echo '{sha(big)}  subvla_upload.tar' | sha256sum -c && tar -xf subvla_upload.tar && mkdir -p subvla && tar -xf code.tar -C subvla && cd subvla\n"
           "  python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour PRICE --max-inr LIMIT --pilot")
     return big
@@ -167,7 +180,8 @@ class Box:
         shutil.rmtree(self.data, ignore_errors=True)
         with tarfile.open(self.up / "demos.tar") as t:
             t.extractall(self.data, filter="data")
-        cmd = [sys.executable, "scripts/vla_to_lerobot.py", "--demos", str(self.data / "demos"), "--list", str(self.data / "train.txt"), "--out"]
+        cmd = [sys.executable, "scripts/vla_to_lerobot.py", "--demos", str(self.data / "demos"), "--list", str(self.data / "train.txt"),
+               *(["--unity", str(self.data / "unity.txt")] if (self.data / "unity.txt").exists() else []), "--out"]
         flags = []
         shutil.rmtree(self.runs / "try", ignore_errors=True)
         if self.run([*cmd, str(self.runs / "try"), "--limit", "2"], self.runs / "convert_try.log")[0]:
@@ -265,6 +279,7 @@ def main():
     s = p.add_subparsers(dest="what", required=True)
     q = s.add_parser("pack")
     q.add_argument("demos", type=Path)
+    q.add_argument("--unity", action="store_true")
     q = s.add_parser("box")
     q.add_argument("--model", choices=MODELS, required=True)
     q.add_argument("--inr-per-hour", type=float, required=True)
@@ -276,7 +291,7 @@ def main():
     a = p.parse_args()
     try:
         if a.what == "pack":
-            pack(a.demos, ROOT / "results/upload")
+            pack(a.demos, ROOT / "results/upload", unity=a.unity)
         elif a.what == "unpack":
             unpack(a.tar, a.sha256, ROOT / "models/vla")
         else:

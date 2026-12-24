@@ -69,12 +69,11 @@ cables cannot collide with themselves or each other.
 - I found no Unity-published HDRP minimum VRAM and no confirmed recipe for HDRP rendering on a cloud Linux box.
 - [MARUS](https://github.com/MARUSimulator/marus-core) (Apache 2.0) is a Unity marine simulator with sonar scripts and an underwater
   shader, but targets Unity 2021.3. We use it as reading material.
-- **Our choice:** Unity's lighter URP pipeline plus our own water shader, from the
+- **Our choice** (changed in A7: Unity's built-in renderer instead of URP, see `docs/unity.md`): our own water shader, from the
   [revised underwater image model](https://openaccess.thecvf.com/content_cvpr_2018/papers/Akkaynak_A_Revised_Underwater_CVPR_2018_paper.pdf)
   (each colour fades at its own rate, and haze is added with distance), plus projected caustics. The same formula in Python murks
   the Gazebo camera, so training and exam water match, and the formula can be tested without Unity.
-- **On this laptop:** I found no Unity Editor in the default folder and no `dotnet`. C# written now stays **uncompiled** until you
-  install Unity.
+- **On this laptop** (2026-12-24): Unity 6000.7.1f1 is installed. Its own compiler checks our C# without starting Unity.
 
 ## 8. Underwater VLAs so far (reported)
 

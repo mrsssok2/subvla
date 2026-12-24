@@ -1,0 +1,10 @@
+# Camera pictures from Unity, for training only (block A7). The exam always uses Gazebo's camera.
+editor: /mnt/c/Program Files/Unity/Hub/Editor/6000.7.1f1/Editor/Unity.exe
+# Unity cannot open a project inside WSL, so project, jobs and pictures need a folder on a Windows disk. That is outside ~/projects/subvla:
+# only the user may set it. null = Unity runs are refused.
+work_dir: null
+min_free_gb: 15                 # ASSUMED
+self_test:                      # Unity's plain pictures against the offline ray-caster, fixed before the first Unity run. ASSUMED
+  max_mean: 3.0                 # average difference, of 255
+  max_far: 0.05                 # share of values further off than 12 of 255 (edges of round things)
+min_match: 0.5                  # clear demos: median correlation between Unity's and Gazebo's front picture. ASSUMED

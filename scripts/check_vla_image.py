@@ -33,8 +33,9 @@ def inside():
     tiny.mkdir(parents=True)
     names = (Path("/demos/train.txt").read_text().split())[:2]
     (work / "two.txt").write_text("\n".join(names))
+    (work / "unity.txt").write_text("\n".join(n for n in names[:1] if Path(f"/demos/demos/{n}/pictures_unity.zip").exists()))      # one of two, if there
     for kind in ("video", "image"):
-        r = subprocess.run([sys.executable, "/repo/scripts/vla_to_lerobot.py", "--demos", "/demos/demos", "--list", str(work / "two.txt"), "--out", str(work / kind),
+        r = subprocess.run([sys.executable, "/repo/scripts/vla_to_lerobot.py", "--demos", "/demos/demos", "--list", str(work / "two.txt"), "--unity", str(work / "unity.txt"), "--out", str(work / kind),
                             *(["--images"] if kind == "image" else [])], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr[-3000:]
         print(f"convert to {kind}:", r.stdout.strip().splitlines()[-1], flush=True)
