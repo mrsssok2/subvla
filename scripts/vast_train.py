@@ -13,6 +13,7 @@ import argparse
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -24,12 +25,14 @@ sys.path.insert(0, str(ROOT))
 from scripts import vast_speed_test as V  # noqa: E402
 from scripts.vla_box import CODE, MODELS, Stop as BoxStop, sha  # noqa: E402
 
-APPROVED = None                     # rupees in total that the user has agreed to, with date. None: nothing can be rented
+APPROVED = 250                      # user's yes, 2026-12-24: up to 250 in total, Unity pictures in half the demos, a replacement box under the same cap. Rupees in total that the user has agreed to, with date. None: nothing can be rented
 CAP = 250                           # user 2026-12-24: hard cap for everything, speed tests included
 FEWEST, MOST = 8000, 12000          # steps per model (docs/training_budget.md)
 SPARE_INR = 8                       # for deleting, and for charges that Vast books late
 SAVE_S = 300                        # a checkpoint about every 5 minutes
 MEASURE_S = 600                     # from the box running to the measured speed
+KEEP = 3                            # small checkpoints per model on this laptop, plus the final one (user, 2026-12-24)
+DISK_FREE = 20 * 1024**3            # C: below this: stop cleanly (user, 2026-12-24)
 SILENT_S = 900                      # no connection for this long: give the box back
 GB_IN, GB_OUT = 6.0, 13.0           # traffic: image, packages, base model, data / small checkpoints (ESTIMATE)
 SLOWER = 1.10                       # saving, start of the program (ESTIMATE), on top of the measured time per step
@@ -133,8 +136,19 @@ def local(out, model):
     return (int(found[-1].stem.rsplit("_", 1)[1]), found[-1]) if found else (0, None)
 
 
-def fetch(link, out, patience=240):
-    """Brings the newest checkpoint of every model home. Keeps the last two of each here."""
+def tidy(folder, model, final):
+    """Keeps the last KEEP checkpoints of a model, and the final one besides."""
+    rest = [f for f in sorted(folder.glob(f"{model}_*.tar")) if int(f.stem.rsplit("_", 1)[1]) != final]
+    for old in rest[:-KEEP]:
+        old.unlink()
+
+
+def disk_ok(path=Path("/mnt/c")):
+    return shutil.disk_usage(path).free >= DISK_FREE
+
+
+def fetch(link, out, final, patience=240):
+    """Brings the newest checkpoint of every model home."""
     lines = link.ask("cd /workspace/subvla/runs/light 2>/dev/null && for f in *.tar; do echo \"$f $(stat -c %s $f) $(cat ${f%.tar}.sha)\"; done")
     if not lines:
         return
@@ -148,8 +162,7 @@ def fetch(link, out, patience=240):
                 f.unlink()                      # half of an older one
         if model in MODELS and not dest.exists() and link.get(f"/workspace/subvla/runs/light/{name}", dest, size, want, patience):
             print(time.strftime("%H:%M:%S"), "checkpoint is home:", name, flush=True)
-            for old in sorted((out / "light").glob(f"{model}_*.tar"))[:-2]:
-                old.unlink()
+            tidy(out / "light", model, final)
 
 
 def run(a):
@@ -159,6 +172,8 @@ def run(a):
         raise V.Stop("more than the user's cap")
     out, up = a.out, a.upload
     (out / "light").mkdir(parents=True, exist_ok=True)
+    if not disk_ok():
+        raise V.Stop("less than 20 GB free on C:")
     if V.ours(V.vast("show", "instances")):
         raise V.Stop("a box of ours exists already: first `vast_speed_test.py clean`")
     left_inr = a.max_total_inr - money(a.spent)
@@ -213,6 +228,8 @@ def run(a):
                 print(time.strftime("%H:%M:%S"), {k: v for k, v in state.items() if k != "at"}, flush=True)
             if state.get("phase") == "stopped":
                 raise V.Stop(f"the box says: {state.get('why')}")
+            if not disk_ok():
+                raise V.Stop("less than 20 GB free on C:")
             if left() < 60:
                 raise V.Stop("the money for this run is used up")
             if told is None and "seconds_per_step" in state:
@@ -240,7 +257,7 @@ def run(a):
                     raise V.Stop("the upload of the demos failed")
                 unpacked = link.ask("cd /workspace && tar -xf full.tar && touch full.READY && echo ok", 300) == "ok"
                 info["upload_minutes"] = round((time.time() - t1) / 60, 1)
-            fetch(link, out, max(30, min(240, left())))
+            fetch(link, out, info.get("steps"), max(30, min(240, left())))
             if state.get("phase") == "done" and all(local(out, m)[0] == info["steps"] for m in MODELS):
                 info["result"] = "OK"
                 break

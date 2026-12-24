@@ -41,6 +41,22 @@ def test_the_offer_counts_traffic_and_avoids_china():
         T.offer([china], 84, 220)
 
 
+def test_three_checkpoints_and_the_final_one_stay(tmp_path):
+    for m, steps in (("camera_sonar", range(1, 8)), ("camera_only", range(1, 3))):
+        for s in steps:
+            (tmp_path / f"{m}_{s * 300:06d}.tar").touch()
+    T.tidy(tmp_path, "camera_sonar", 2100)
+    T.tidy(tmp_path, "camera_only", None)
+    assert [f.stem[-4:] for f in sorted(tmp_path.glob("camera_sonar*"))] == ["1200", "1500", "1800", "2100"] and len(list(tmp_path.glob("camera_only*"))) == 2
+
+
+def test_a_full_disk_means_no_box(world, monkeypatch, capsys):  # noqa: F811
+    monkeypatch.setattr(T, "APPROVED", 250)
+    monkeypatch.setattr(T.shutil, "disk_usage", lambda p: type("D", (), {"free": 19 * 1024**3}))
+    monkeypatch.setattr(sys, "argv", ["x", "run", "--out", str(world / "o"), "--upload", str(world), "--spent", str(world)])
+    assert T.main() == 1 and "20 GB" in capsys.readouterr().out and not (world / "calls.txt").exists()
+
+
 def test_steps_that_fit():
     assert T.choose(0.5, 6) == T.MOST and T.choose(5, 6) is None
     assert T.choose(1.2, 5.5) is None                # too slow: stop and report

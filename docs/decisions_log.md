@@ -24,3 +24,6 @@ exam suite stays as it is. Claude did not open or run anything on `heldout/`.
 
 **2026-12-24, check of the demos (own check, no approved threshold):** the limit "60 % empty sonar pictures" now counts only pictures taken close to a pipe (under 2 m
 above, 1 m beside). Reason: `find_leak_0181` starts 7.7 m above the pipe and is empty on the way down, rightly. The demo stays in; the 60 % did not change.
+
+**User, 2026-12-24:** full training yes: at most ₹250 in total, everything spent on Vast included; Unity pictures in half of the demos; a replacement box under the same cap if one
+dies. No more separate speed tests. Start only after the conversion and all tests. Keep the last 3 checkpoints per model and the final ones; stop cleanly under 20 GB free on C:.
