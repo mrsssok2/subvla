@@ -35,6 +35,7 @@ elif a[:2] == ["destroy", "instance"]:
 SSH = '''#!{py}
 import os, sys
 mode = os.environ.get("FAKE_MODE", ""); open(os.environ["FAKE_DIR"] + "/calls.txt", "a").write("ssh " + sys.argv[-1][:400] + "\\n")
+if "urlopen" in sys.argv[-1] and mode == "no_hub": sys.exit(1)
 if "vla_box.py" in sys.argv[-1]: sys.exit(1 if mode == "job_fails" else 0)
 '''
 SCP = '''#!{py}
@@ -75,6 +76,7 @@ def test_good_run(world, monkeypatch):
     assert info["test_inr"] <= 45 and info["full_run"]["rows"][0]["models"] == 1
     calls = (world / "calls.txt").read_text()
     assert "--pilot" in calls and "heldout" not in calls
+    assert all("/opt/conda/bin" in c for c in calls.splitlines() if c.startswith("ssh") and "python3" in c)
 
 
 @pytest.mark.parametrize("mode", ["job_fails", "upload_fails", "bad_reply", "slow_delete"])
@@ -86,6 +88,19 @@ def test_the_box_is_deleted_whatever_happens(world, monkeypatch, mode):
 def test_a_box_that_cannot_be_deleted_is_shouted_about(world, monkeypatch, capsys):
     code, info, _ = go(world, monkeypatch, "stubborn")
     assert code == 1 and not info["deleted"] and "MAY STILL BE RUNNING" in capsys.readouterr().out
+
+
+def test_a_box_without_hugging_face_is_given_back_before_the_upload(world, monkeypatch):
+    code, info, boxes = go(world, monkeypatch, "no_hub")
+    calls = (world / "calls.txt").read_text()
+    assert code == 1 and boxes == [] and "Hugging Face" in info["result"] and "vla_box.py" not in calls
+
+
+def test_no_box_in_china_even_if_it_is_the_cheapest():
+    far, near = {"id": 1, "dph_total": 0.2, "geolocation": "Henan, CN"}, {"id": 2, "dph_total": 0.4, "geolocation": "Poland, PL"}
+    assert V.plan([far, near], 0.1, 84, 45)["offer"] == 2
+    with pytest.raises(V.Stop):
+        V.plan([far], 0.1, 84, 45)
 
 
 def test_ctrl_c_deletes_too(world, monkeypatch):

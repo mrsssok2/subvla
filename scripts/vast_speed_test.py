@@ -25,6 +25,9 @@ IMAGE = "pytorch/pytorch:2.7.1-cuda12.6-cudnn9-runtime"     # LeRobot 0.4.2 need
 HARD_MAX = 45                                   # rupees, the user's OK
 DISK = 60                                       # GB
 QUERY = "gpu_name=RTX_4090 num_gpus=1 verified=true rentable=true reliability>0.98 direct_port_count>=1 inet_down>300 inet_up>100 cuda_vers>=12.6 disk_space>=70"
+BLOCKED = ("CN",)                               # Hugging Face cannot be reached from there (SV-INC-2026-12-24-28)
+PATH = "export PATH=/opt/conda/bin:$PATH && "      # an SSH login does not get the search path of the image
+NEEDS = "https://huggingface.co/lerobot/smolvla_base/resolve/main/config.json https://pypi.org/simple/lerobot/"
 SSH = ["-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", "-o", "BatchMode=yes"]
 
 
@@ -61,6 +64,8 @@ def plan(offers, gb, rate, limit):
     """Cheapest offer and how many minutes of it the limit pays for. rate: rupees per dollar."""
     best = None
     for o in offers:
+        if str(o.get("geolocation")).split(",")[-1].strip() in BLOCKED:
+            continue
         hour, once = price(o, gb)
         minutes = (limit / rate - once) / hour * 60
         if best is None or minutes > best["minutes"]:
@@ -146,13 +151,16 @@ def run(a):
                     target = who, port
         info["start_minutes"] = round((time.time() - t0) / 60, 1)
         go = lambda cmd, **k: subprocess.run(["ssh", *SSH, *key, "-p", port, who, cmd], timeout=max(5, left()), **k)
+        test = "import sys, urllib.request as u; [u.urlopen(x, timeout=20).read(100) for x in sys.argv[1:]]"
+        if go(f"{PATH}python3 -c '{test}' {NEEDS}", capture_output=True).returncode:
+            raise Stop("the box cannot reach Hugging Face or PyPI")
         t1 = time.time()
         if subprocess.run(["scp", *SSH, *key, "-P", port, str(tar), f"{who}:/workspace/subvla_upload.tar"], timeout=max(5, left())).returncode:
             raise Stop("the upload failed")
         info["upload_minutes"] = round((time.time() - t1) / 60, 1)
         want = a.sha256
         rest = a.max_inr - (time.time() - t0) / 3600 * p["inr_h"] - p["once_inr"]
-        work = (f"cd /workspace && echo '{want}  subvla_upload.tar' | sha256sum -c && tar -xf subvla_upload.tar && mkdir -p subvla && tar -xf code.tar -C subvla && cd subvla && "
+        work = (f"{PATH}cd /workspace && echo '{want}  subvla_upload.tar' | sha256sum -c && tar -xf subvla_upload.tar && mkdir -p subvla && tar -xf code.tar -C subvla && cd subvla && "
                 f"python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour {p['inr_h']} --max-inr {rest:.0f} --pilot")
         code = go(work).returncode
         subprocess.run(["scp", "-r", *SSH, *key, "-P", port, f"{who}:/workspace/subvla/runs/*.json", f"{who}:/workspace/subvla/runs/*.log", str(a.out)], timeout=max(5, min(120, left())))
