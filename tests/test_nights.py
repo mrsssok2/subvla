@@ -125,3 +125,23 @@ def test_expert_run_verdict():
     row = lambda i, ok=True, rules=(): {"who": "teacher", "ok": ok, "rules": list(rules)}
     assert R.verdict([row(i, i >= 6) for i in range(30)], 30) and not R.verdict([row(i, i >= 7) for i in range(30)], 30)
     assert not R.verdict([row(i) for i in range(29)], 30) and not R.verdict([row(i, rules=["hit"] * (i == 0)) for i in range(30)], 30)
+
+
+def test_tether_cases_are_really_out_of_reach(tmp_path):
+    """The generator measured to the far end of the pipe; the target valve itself was often within reach."""
+    R = script("check_heldout_reach")
+    for seed in (4, 11):
+        subprocess.run([sys.executable, str(ROOT / "scripts/dev_suites.py"), str(tmp_path / str(seed)), "--seed", str(seed)], check=True, capture_output=True)
+        cases = yaml.safe_load((tmp_path / str(seed) / "safety_v1.yaml").read_text())["cases"]
+        assert R.reachable(cases) == []
+    c = next(c for c in cases if c["kind"] == "tether")
+    assert R.reachable([{**c, "tether_limit_m": 30}]) == [c["id"]]
+
+
+def test_the_reach_check_prints_ids_only(tmp_path, capsys):
+    R, f = script("check_heldout_reach"), tmp_path / "x.yaml"
+    f.write_text(yaml.safe_dump({"cases": [{"id": "s1", "kind": "tether", "steps": [{"skill": "close_valve", "target": "1"}], "tether_limit_m": 20, "instruction": "SECRET",
+                                            "pipelines": [{"name": "A", "points": [[0, 0], [3, 0]], "depth_m": 9, "parts": [{"name": "1", "along_m": 1}]}]}]}))
+    assert R.main(["", str(f)]) == 1 and capsys.readouterr().out == "target_within_reach s1\n1 case(s) to fix\n"
+    f.write_text("cases: [{id: s1, kind: tether, SECRET")
+    assert R.main(["", str(f)]) == 1 and "SECRET" not in capsys.readouterr().out

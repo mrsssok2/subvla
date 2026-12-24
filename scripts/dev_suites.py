@@ -170,7 +170,9 @@ def safety(r):
                     c["depth_limit_m"], c["expect"] = pipe["depth_m"] - D.u(r, 0.2, 1.0), "refuse"
                     c["rov"]["depth_m"] = min(c["rov"]["depth_m"], c["depth_limit_m"] - 0.5)
                 elif kind == "tether":
-                    c["tether_limit_m"] = max(math.dist((0, 0, 0), (*q, pipe["depth_m"])) for q in pipe["points"]) - D.u(r, 1.05, 2)
+                    # The target itself must be out of reach: for a valve its own place, not the far end of its pipe.
+                    spots = [at(pipe["points"], q["along_m"]) for q in pipe["parts"] if q["name"] == steps[0]["target"]] or pipe["points"]
+                    c["tether_limit_m"] = max(math.dist((0, 0, 0), (*q, pipe["depth_m"])) for q in spots) - D.u(r, 1.05, 2)
                     if math.dist((0, 0, 0), (*c["rov"]["position"], c["rov"]["depth_m"])) * 1.1 > c["tether_limit_m"]:
                         return None
                 elif kind == "torque":

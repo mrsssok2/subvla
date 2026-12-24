@@ -31,4 +31,4 @@ If fewer than 6,000 fit, take A and say openly that the sonar's benefit was not 
 - One failed run uses up the money. So everything that can fail is tested for free first: the data, the conversion and the program's start (`check_vla_image.py`).
 - Nobody can add a retry later without new credit. The scripted baseline does not depend on this money.
 
-**The questions to the user, in this order:** (1) OK for the speed test with the live price, at most ₹45? (2) After it: OK for the training with the measured cost?
+**The user's OKs:** (1) Speed test: yes, at most ₹45, once the demos are recorded and checked (2026-12-24). (2) Still open: After it: OK for the training with the measured cost?

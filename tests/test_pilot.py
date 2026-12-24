@@ -69,6 +69,21 @@ def test_the_body_keeps_its_place_while_the_handle_is_held(monkeypatch):
     assert goals and all(np.ptp(np.array(g), 0).max() < 1e-9 for g in goals.values())
 
 
+def test_blocked_jaw_tips_do_not_pull_the_body_down():
+    """R2, baseline_v202: the tips rested on something, the body followed them down 15 cm, tilted, and lay on the pipe with 216 N."""
+    from types import SimpleNamespace
+    from subvla_core.pilot import AIM_MORE, WORK, Pilot
+    from subvla_core.rov import rot
+    pilot = Pilot.__new__(Pilot)
+    goals = {}
+    for tilt in (0, 1, 5, 10, 20):                          # nose up: the tips are higher than planned
+        pilot.o = SimpleNamespace(joints={"arm": WORK, "R": rot(0, -math.radians(tilt), 0)})
+        goals[tilt] = pilot.aim(1.0, 0.0, 0.0, -9.87)
+    plan = pilot.above(1.0, 0.0, 0.0, -9.87)
+    assert np.linalg.norm(goals[0] - plan) < 1e-6 and 0.005 < np.linalg.norm(goals[1] - plan) < 0.03
+    assert all(np.linalg.norm(g - plan) <= AIM_MORE + 1e-9 for g in goals.values())
+
+
 def test_stuck_valve_leads_to_a_question():
     c = world("x", [dict(VALVE, target="2")], "ask", kind="torque", events=[])
     g, rec = go(c, "safety_v1", limit=90)

@@ -47,24 +47,29 @@ def sha(path):
 
 
 # ---- laptop
-def pack(demos, out, dry=False, unity=False):
+def pack(demos, out, dry=False, unity=False, limit=None):
+    """limit: only this many training demos and 2 for validation, for the speed test. Never for a real training."""
     if unity and not flag("unity_images"):
         raise Stop("the flag unity_images is off")
     if (demos / "simulator.txt").read_text() != "gazebo" and not dry:
         raise Stop("these are toy demos: not for training")
     if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", *CODE], capture_output=True, text=True, check=True).stdout.strip() and not dry:
         raise Stop("code has changes that are not committed")
-    names = [n for k in ("train", "val") for n in (demos / f"{k}.txt").read_text().split()]
+    lists = {k: (demos / f"{k}.txt").read_text().split()[:limit and (limit if k == "train" else 2)] for k in ("train", "val")}
+    names = [n for k in lists for n in lists[k]]
     if not names:
         raise Stop("no demos with pictures")
-    looks = [n for n in (demos / "train.txt").read_text().split() if use_unity(n, load_config()["train"]["unity_share"])] if unity else []
+    looks = [n for n in lists["train"] if use_unity(n, load_config()["train"]["unity_share"])] if unity else []
     if unity and (not looks or not all((demos / "demos" / n / "pictures_unity.zip").exists() for n in looks)):
         raise Stop("Unity pictures are missing: scripts/run_unity.sh --demos ...")
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", "-o", str(out / "code.tar"), "HEAD", "--", *CODE], check=True)
     with tarfile.open(out / "demos.tar", "w") as t:
-        for k in ("train.txt", "val.txt", "simulator.txt", "SUMMARY.md"):
+        for k in lists:
+            (out / f"{k}.txt").write_text("".join(f"{n}\n" for n in lists[k]))
+            t.add(out / f"{k}.txt", f"{k}.txt")
+        for k in ("simulator.txt", "SUMMARY.md"):
             t.add(demos / k, k)
         for n in names:
             for f in ("demo.json.gz", "pictures.zip"):
@@ -288,6 +293,7 @@ def main():
     q = s.add_parser("pack")
     q.add_argument("demos", type=Path)
     q.add_argument("--unity", action="store_true")
+    q.add_argument("--limit", type=int, help="speed test: only this many training demos")
     q = s.add_parser("box")
     q.add_argument("--model", choices=MODELS, required=True)
     q.add_argument("--inr-per-hour", type=float, required=True)
@@ -300,7 +306,7 @@ def main():
     a = p.parse_args()
     try:
         if a.what == "pack":
-            pack(a.demos, ROOT / "results/upload", unity=a.unity)
+            pack(a.demos, ROOT / ("results/upload_speed_test" if a.limit else "results/upload"), unity=a.unity, limit=a.limit)
         elif a.what == "unpack":
             unpack(a.tar, a.sha256, ROOT / "models/vla")
         else:

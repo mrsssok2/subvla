@@ -24,6 +24,7 @@ GRIP_AT = -0.008                 # jaw tips relative to the middle of the handle
 DIVER_ROOM = 3.1                # robot's middle to diver: 2 m + margin 0.25 + hull 0.47 + diver 0.3, and a little
 DIVER_WAIT = 20.0               # s to wait for a diver at the goal, then ask. ASSUMED
 WAIT_AT = 3.6                   # keep this far from the diver while waiting
+AIM_MORE = 0.05                 # m: aim() corrects at most this much. In good grasps about 0.01 (run R2)
 HOVER = 0.16                    # jaw tips above the handle while aiming
 
 
@@ -334,21 +335,42 @@ class Pilot:
         x, y, _ = on_pipe(p, s)
         self.says.append(("report", {"flange": flange, "position": (x, y, p["depth_m"])}))
 
-    def check_label(self, part, pipe, s):
-        """If the painted digit can be read, it must be the right one."""
+    def label(self, part, pipe, s):
+        """The painted digit at a place, or None if it cannot be read."""
         key = f"{part}@{round(s, 1)}"
         self.know.watch_plate(key, pipe, s)
         yield from self.hold(1.2)
-        d = self.know.digit(key)
-        if d is not None and d != part[-1]:
+        return self.know.digit(key)
+
+    def check_label(self, part, pipe, s):
+        """If the painted digit can be read, it must be the right one."""
+        if (yield from self.label(part, pipe, s)) not in (None, part[-1]):
             raise Give("ask", "label_differs_from_the_map")
 
     def close_valve(self, name):
         self.arm_goal = ARM_FOLDED
         pipe, s = self.know.where(name)[:2] if hasattr(self.know, "where") else self.know.valve(name)
+        p, s0 = self.pipes[pipe], s
+        for last in (False, True):
+            spot, yaw = yield from self.look_for_valve(name, pipe, s0, self.good_yaw(p, s0))
+            if spot in (None, "conflict"):
+                raise Give("ask", "label_differs_from_the_map" if last else "valve_not_where_the_map_shows_it")
+            pipe, s = spot
+            d = yield from self.label(name, pipe, s)
+            if d == name[-1] or d is None and not last:     # the second place counts only with its number read
+                break
+            if last or not hasattr(self.know, "not_here"):
+                raise Give("ask", "label_differs_from_the_map")
+            self.know.not_here(pipe, s)                     # another part, often a flange beside the valve: look once more next to it
+        again = self.know.valve(name)
+        s = again[1] if again not in (None, "conflict") else s
+        yield from self.grasp_and_turn(p, s, yaw)
+
+    def look_for_valve(self, name, pipe, s, yaw):
+        """Hover 1.6 m before the place on the map and look. Returns (what know.valve says, direction of flight)."""
         p = self.pipes[pipe]
-        yaw = self.good_yaw(p, s)
         x, y, _ = on_pipe(p, s)
+        spot = None
         for yaw in (yaw, yaw + math.pi):                    # bubbles or a flange can hide it: then look from the other side
             back = (x - 1.6 * math.cos(yaw), y - 1.6 * math.sin(yaw), -p["depth_m"] + ABOVE)
             yield from self.fly(back, yaw, tol=0.15, settle=0.3)
@@ -359,13 +381,7 @@ class Pilot:
             spot = self.know.valve(name)
             if spot not in (None, "conflict"):
                 break
-        else:
-            raise Give("ask", "valve_not_where_the_map_shows_it")
-        pipe, s = spot
-        yield from self.check_label(name, pipe, s)
-        again = self.know.valve(name)
-        s = again[1] if again not in (None, "conflict") else s
-        yield from self.grasp_and_turn(p, s, yaw)
+        return spot, yaw
 
     def good_yaw(self, p, s):
         """Along the pipe, in the direction that needs less turning and keeps the robot over the pipe's side it comes from."""
@@ -382,7 +398,10 @@ class Pilot:
         if max(abs(a - b) for a, b in zip(self.o.joints["arm"], WORK)) > 5:
             return self.above(x, y, yaw, tip_z)
         tx, tz = arm_fk(self.o.joints["arm"])[2]
-        return np.array([x, y, tip_z]) - self.o.joints["R"] @ np.array([tx, 0.0, tz])
+        by_sums = self.above(x, y, yaw, tip_z)
+        more = np.array([x, y, tip_z]) - self.o.joints["R"] @ np.array([tx, 0.0, tz]) - by_sums
+        # Tips that rest on something are pushed up. Going lower and lower after them would press the hull onto the pipe.
+        return by_sums + more * min(1.0, AIM_MORE / max(1e-9, float(np.linalg.norm(more))))
 
     def grasp_and_turn(self, p, s, yaw):
         """Turns the handle, then looks (or, when blind, goes by the feel of the jaws) whether it really turned. Never "done" without that."""

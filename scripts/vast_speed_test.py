@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""The paid speed test on Vast: rent one RTX 4090, run `vla_box.py box --pilot` (100 steps), fetch the numbers, DELETE the box. Never trains.
+
+  .venv/bin/python scripts/vast_speed_test.py offers                       only looks: live prices, costs nothing
+  .venv/bin/python scripts/vast_speed_test.py run --max-inr 45             rents (needs the user's OK, given 2026-12-24 for at most 45 rupees)
+  .venv/bin/python scripts/vast_speed_test.py clean                        deletes every box with our label, shows what is left
+
+The box is deleted three times over: at the end of this program (also after an error or Ctrl+C), by a clock inside the box, and by `clean`.
+The upload is a small share of the demos: the speed per step does not depend on how many there are.
+Key: ~/.config/vastai/vast_api_key (written by the user). It is never printed or uploaded.
+"""
+import argparse
+import json
+import re
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LABEL = "subvla-speed-test"
+IMAGE = "pytorch/pytorch:2.7.1-cuda12.6-cudnn9-runtime"     # LeRobot 0.4.2 needs torch < 2.8
+HARD_MAX = 45                                   # rupees, the user's OK
+DISK = 60                                       # GB
+QUERY = "gpu_name=RTX_4090 num_gpus=1 verified=true rentable=true reliability>0.98 direct_port_count>=1 inet_down>300 inet_up>100 cuda_vers>=12.6 disk_space>=70"
+SSH = ["-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", "-o", "BatchMode=yes"]
+
+
+class Stop(Exception):
+    """A clear reason to stop."""
+
+
+def vast(*args, raw=True, check=True):
+    p = subprocess.run(["vastai", *map(str, args), *(["--raw"] if raw else [])], capture_output=True, text=True, timeout=90)
+    if p.returncode and check:
+        raise Stop(f"vastai {args[0]} {args[1]}: exit code {p.returncode}")
+    if not raw:
+        return p.stdout
+    try:
+        return json.loads(p.stdout)
+    except ValueError:
+        if check:
+            raise Stop(f"vastai {args[0]} {args[1]}: no JSON") from None
+        return None
+
+
+def price(offer, gb):
+    """Dollars per hour with our disk, and dollars once for the traffic."""
+    hour = offer.get("dph_total", offer.get("dph"))
+    if hour is None:
+        raise Stop("the offer names no price")
+    disk = max(0.0, DISK - 5) * float(offer.get("storage_cost") or 0) / 720     # the listed price holds 5 GB
+    once = gb * float(offer.get("inet_up_cost") or 0) + (gb + 15) * float(offer.get("inet_down_cost") or 0)     # image and packages about 15 GB
+    return float(hour) + disk, once
+
+
+def plan(offers, gb, rate, limit):
+    """Cheapest offer and how many minutes of it the limit pays for. rate: rupees per dollar."""
+    best = None
+    for o in offers:
+        hour, once = price(o, gb)
+        minutes = (limit / rate - once) / hour * 60
+        if best is None or minutes > best["minutes"]:
+            best = {"offer": o["id"], "gpu": o.get("gpu_name"), "usd_h": round(hour, 4), "inr_h": round(hour * rate, 1), "once_inr": round(once * rate, 1), "minutes": minutes}
+    if best is None:
+        raise Stop("no offers")
+    if best["minutes"] < 35:
+        raise Stop(f"the cheapest offer pays for only {best['minutes']:.0f} minutes within {limit} rupees")
+    return best | {"minutes": min(best["minutes"] - 5, 60)}     # 5 minutes spare for deleting
+
+
+def ours(rows):
+    return [r["id"] for r in rows if r.get("label") == LABEL]
+
+
+def delete(ident, tries=6, wait=10):
+    """Deletes the box and looks whether it is really gone. Only this one."""
+    for i in range(tries):
+        try:
+            subprocess.run(["vastai", "destroy", "instance", str(ident), "-y"], capture_output=True, text=True, timeout=60)
+            if str(ident) not in [str(r["id"]) for r in vast("show", "instances")]:
+                return True
+        except (Stop, subprocess.TimeoutExpired, TypeError, KeyError):
+            pass
+        if i < tries - 1:
+            time.sleep(wait)
+    return False
+
+
+def clock_command(minutes):
+    """Runs inside the box from its start: deletes the box by itself. Documented by Vast (CONTAINER_ID, CONTAINER_API_KEY)."""
+    return ("env | grep ^CONTAINER_ >> /etc/environment; (pip install -q vastai; sleep " + str(int(minutes * 60)) +
+            "; while true; do vastai destroy instance $CONTAINER_ID --api-key $CONTAINER_API_KEY -y; sleep 30; done) >/root/clock.log 2>&1 &")
+
+
+def ssh_target(text):
+    m = re.search(r"ssh://([\w.-]+)@([\w.-]+):(\d+)", text)
+    if not m:
+        raise Stop("no ssh address")
+    return f"{m[1]}@{m[2]}", m[3]
+
+
+def report(info, limit=300):
+    """What the numbers mean for the full training."""
+    rate, s = info["inr_h"], info["seconds_per_step"]
+    fixed = info["setup_hours"] * rate + info["once_inr"]
+    left = limit - info["test_inr"]
+    rows = []
+    for models in (1, 2):
+        for steps in (6000, 8000, 12000, 20000):
+            cost = fixed + models * (steps * s * 1.05 / 3600 + 0.15) * rate
+            rows.append({"models": models, "steps": steps, "hours": round(cost / rate, 1), "inr": round(cost), "fits": cost <= left})
+    return {"left_inr": round(left), "rows": rows}
+
+
+def run(a):
+    if not 0 < a.max_inr <= HARD_MAX:
+        raise Stop(f"the user's OK covers at most {HARD_MAX} rupees")
+    tar = a.tar
+    gb = tar.stat().st_size / 1e9
+    a.out.mkdir(parents=True, exist_ok=True)
+    if ours(vast("show", "instances")):
+        raise Stop("a box of ours exists already: first `clean`")
+    p = plan(vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph"), gb, a.inr_per_usd, a.max_inr)
+    print(f"live price ₹{p['inr_h']}/h plus about ₹{p['once_inr']} traffic; at most {p['minutes']:.0f} minutes, at most ₹{a.max_inr}", flush=True)
+    t0, ident, info = time.time(), None, {**p, "result": "NOT COMPLETE", "max_inr": a.max_inr}
+    left = lambda: p["minutes"] * 60 - (time.time() - t0)
+    try:
+        made = vast("create", "instance", p["offer"], "--image", IMAGE, "--disk", DISK, "--ssh", "--direct", "--label", LABEL, "--onstart-cmd", clock_command(p["minutes"] + 3))
+        ident = made["new_contract"]
+        print(f"box {ident} rented", flush=True)
+        vast("attach", "ssh", ident, a.key.read_text().strip(), raw=False, check=False)
+        target = None
+        while target is None:
+            if left() < 60 * 25:
+                raise Stop("the box did not start in time")
+            time.sleep(a.poll)
+            state = vast("show", "instance", ident, check=False) or {}
+            if state.get("actual_status") == "running":
+                who, port = ssh_target(vast("ssh-url", ident, raw=False))
+                key = ["-i", str(a.key.with_suffix(""))]
+                if subprocess.run(["ssh", *SSH, *key, "-p", port, who, "true"], capture_output=True, timeout=40).returncode == 0:
+                    target = who, port
+        info["start_minutes"] = round((time.time() - t0) / 60, 1)
+        go = lambda cmd, **k: subprocess.run(["ssh", *SSH, *key, "-p", port, who, cmd], timeout=max(5, left()), **k)
+        t1 = time.time()
+        if subprocess.run(["scp", *SSH, *key, "-P", port, str(tar), f"{who}:/workspace/subvla_upload.tar"], timeout=max(5, left())).returncode:
+            raise Stop("the upload failed")
+        info["upload_minutes"] = round((time.time() - t1) / 60, 1)
+        want = a.sha256
+        rest = a.max_inr - (time.time() - t0) / 3600 * p["inr_h"] - p["once_inr"]
+        work = (f"cd /workspace && echo '{want}  subvla_upload.tar' | sha256sum -c && tar -xf subvla_upload.tar && mkdir -p subvla && tar -xf code.tar -C subvla && cd subvla && "
+                f"python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour {p['inr_h']} --max-inr {rest:.0f} --pilot")
+        code = go(work).returncode
+        subprocess.run(["scp", "-r", *SSH, *key, "-P", port, f"{who}:/workspace/subvla/runs/*.json", f"{who}:/workspace/subvla/runs/*.log", str(a.out)], timeout=max(5, min(120, left())))
+        info["exit_code"] = code
+        info["result"] = "OK" if code == 0 else "FAILED"
+        if code == 0:
+            info["seconds_per_step"] = json.loads((a.out / "summary.json").read_text())["seconds_per_step"]
+    except subprocess.TimeoutExpired:
+        info["result"] = "STOPPED: time limit"
+    except Stop as e:
+        info["result"] = f"STOPPED: {e}"
+    except KeyboardInterrupt:
+        info["result"] = "STOPPED by the user"
+    finally:
+        boxes = [ident] if ident is not None else ours(vast("show", "instances", check=False) or [])
+        info["deleted"] = all([delete(i) for i in boxes])
+        info["minutes_rented"] = round((time.time() - t0) / 60, 1)
+        info["test_inr"] = round(info["minutes_rented"] / 60 * p["inr_h"] + p["once_inr"], 1)
+        if "seconds_per_step" in info:
+            info["full_run"] = report(info | {"setup_hours": 0.6})
+        (a.out / "speed_test.json").write_text(json.dumps(info, indent=1))
+    print(json.dumps(info, indent=1))
+    if not info["deleted"]:
+        print("\n!!! THE BOX MAY STILL BE RUNNING: delete it at https://cloud.vast.ai/instances/ !!!")
+    return 0 if info["result"] == "OK" and info["deleted"] else 1
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("what", choices=["offers", "run", "clean"])
+    p.add_argument("--tar", type=Path, default=ROOT / "results/upload_speed_test/subvla_upload.tar")
+    p.add_argument("--sha256", default="")
+    p.add_argument("--max-inr", type=float, default=0)
+    p.add_argument("--inr-per-usd", type=float, default=84.0, help="about 360 rupees for 4.31 dollars (user)")
+    p.add_argument("--key", type=Path, default=Path.home() / ".ssh/subvla_vast.pub")
+    p.add_argument("--out", type=Path, default=ROOT / "results/speed_test")
+    p.add_argument("--poll", type=float, default=10)
+    a = p.parse_args()
+    try:
+        if a.what == "offers":
+            for o in sorted(vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph"), key=lambda o: price(o, 0.3)[0])[:5]:
+                hour, once = price(o, 0.3)
+                print(f"offer {o['id']}: ${hour:.3f}/h = ₹{hour * a.inr_per_usd:.0f}/h, traffic about ₹{once * a.inr_per_usd:.1f}, {o.get('geolocation')}, reliability {o.get('reliability2', o.get('reliability'))}")
+            return 0
+        if a.what == "clean":
+            gone = [(i, delete(i)) for i in ours(vast("show", "instances"))]
+            print("deleted:", gone or "nothing of ours was there")
+            return 0 if all(g for _, g in gone) else 1
+        return run(a)
+    except Stop as e:
+        print(f"STOP: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

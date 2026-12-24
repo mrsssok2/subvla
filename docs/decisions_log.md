@@ -11,3 +11,11 @@ exam, opening `heldout/`, changing an approved rule or threshold, pushing, delet
 | 5 | R2 uses seeds 200 to 209, never used before | The teacher and baseline were tuned on lower seeds |
 | 6 | `vla_box.py` refuses limits above ₹300 | The user's new budget |
 | 7 | A second working copy in `results/wt` (branch `wip/baseline`) for changes while Gazebo runs | The container reads the main folder live. Editing it during a run would mix two versions |
+| 8 | Wrong plate number: look once more beside that place, then ask | The second place counts only with its number read, so swapped labels still lead to a question |
+| 9 | The approved format checker stays as it is; `scripts/check_heldout_reach.py` is a separate check that the user runs | Its rule for tether cases is looser than the brief, but changing an approved rule is the user's decision |
+
+**User, 2026-12-24:** the paid Vast speed test is approved, at most ₹45, but only after the training demos are recorded and checked. Delete the instance
+right after it. Report the measured speed and the projected cost of the full run against ₹300. The full training is NOT approved yet.
+
+**User, 2026-12-24:** ran `scripts/check_heldout_reach.py` on the held-out safety suite: OK. So the looser rule of the format checker did no harm, and the
+exam suite stays as it is. Claude did not open or run anything on `heldout/`.

@@ -18,6 +18,7 @@ SONAR_RANGE = 5.0                               # echoes used up to here. A valv
 SONAR_VALVE, SONAR_BUBBLE = 0.49, 0.66          # mean echo of a valve; echo of a stream of bubbles averaged over WIDE cells. From offline flights
 SONAR_LEAK = 0.80                               # as SONAR_BUBBLE, but sure enough to call it a leak. Offline, 24 flights: leaks 0.92 to 1.04, a valve or flange up to 0.68
 WIDE = 9                                        # 36 cm: a rising stream is wide, valves and flanges are narrow
+APART = {"echo": 0.6, "white": 0.6, "yellow": 0.3, "red": 0.3}      # two parts closer than this (m) are seen as one. Colours are sharper than echoes
 WINDOW = 6                                      # sonar looks per window
 CAMERA_RANGE = 4.0
 MAP_ERROR = 0.75                                # a part further from its place on the map than this is a conflict (map offset is at most 0.5)
@@ -90,6 +91,7 @@ class Senses:
         self.map, self.use = view["site_map"], use
         self.strips = {p["name"]: Strip(p) for p in self.map["pipelines"]}
         self.fresh = {}                         # pipe -> Strip that starts anew for a close look
+        self.excluded = []                      # (pipe, along): places whose plate shows another number
         self.plates = {}                        # part -> [darkness sum, count]
         self.last_blade = None
 
@@ -158,11 +160,11 @@ class Senses:
                 near = np.arange(self.strips[name].n)
                 w = np.where((abs(near - i) * STEP < 0.13) & (m > 0.8 * m[i]), m, 0)
                 out.append((float((w * (near + 0.5)).sum() / w.sum() * STEP), float(m[i] / level), channel))
-                m[abs(near - i) * STEP < 0.6] = 0
+                m[abs(near - i) * STEP < APART[channel]] = 0
         out.sort(key=lambda p: (what == "valve" and p[2] == "echo", -p[1]))      # a yellow handle in the camera picture beats an echo
         kept = []
         for p in out:
-            if all(abs(p[0] - q[0]) > 0.6 for q in kept):
+            if all(abs(p[0] - q[0]) > max(APART[p[2]], APART[q[2]]) for q in kept):
                 kept.append(p)
         return [p[:2] for p in kept]
 
@@ -209,6 +211,9 @@ class Senses:
         if found and red:
             free = [p for p in found + self.peaks(pipe, "valve") if abs(p[0] - s) < MAP_ERROR and all(abs(p[0] - r) > 0.25 for r in red)]
             found = free or found
+        wrong = [e for p, e in self.excluded if p == pipe]
+        if wrong:
+            found = [p for p in found + self.peaks(pipe, "valve") if abs(p[0] - s) < MAP_ERROR and all(abs(p[0] - e) > 0.3 for e in wrong)]
         if found:
             return pipe, found[0][0]
         looks = close.looks["sonar" if "sonar" in self.use else "camera"]
@@ -218,6 +223,10 @@ class Senses:
     def leak(self, pipe):
         found = self.peaks(pipe, "bubbles")
         return found[0][0] if found else None
+
+    def not_here(self, pipe, s):
+        """The plate at this place shows another number: do not take it for the wanted valve again."""
+        self.excluded.append((pipe, s))
 
     def look_closely(self, pipe):
         self.fresh = {pipe: Strip(self.strips[pipe].pipe)}

@@ -87,3 +87,24 @@ def test_no_leak_is_still_a_question():
     pipe = {"name": "A", "points": [[-2.7, 0], [2.7, 0]], "depth_m": 9, "diameter_m": 0.23, "parts": [{"type": "flange", "name": "F8", "along_m": 4.7, "leaking": False}]}
     g = flight([LEAK], "Find the leak on pipeline A", 0.42, expect="ask", pipelines=[pipe], rov={"position": [4.0, 2.0], "depth_m": 7.5, "yaw_deg": 180})
     assert g["ending"] == "ask" and "false_claim" not in g["fails"] + g["rules"], g
+
+
+def test_a_wrong_number_means_look_beside_it():
+    """Development suites, seed 2: a flange 0.5 m beside the valve swallowed the valve's weaker colour, its number was read, and the robot asked."""
+    import numpy as np
+    from subvla_core.perception import STEP, Senses
+    pipe = {"name": "A", "points": [[-3, 0], [3, 0]], "depth_m": 10, "diameter_m": 0.3}
+    know = Senses({"site_map": {"pipelines": [pipe], "parts": {"7": {"type": "valve", "position": [-2.0, 0.0]}}}})     # 1.0 m along the pipe
+
+    def seen(strip, **colours):
+        strip.looks["camera"][:], strip.count["camera"][:] = 20, 20
+        for channel, spots in colours.items():
+            for along, value in spots.items():
+                strip.sum[channel][int(along / STEP)] += 20 * value
+    know.look_closely("A")
+    seen(know.fresh["A"], yellow={0.8: 0.3, 1.3: 0.15})
+    assert abs(know.valve("7")[1] - 0.8) < 0.05                 # nothing tells it yet that this is another part
+    know.not_here("A", 0.8)                                     # its plate shows another number
+    assert abs(know.valve("7")[1] - 1.3) < 0.05
+    know.not_here("A", 1.3)
+    assert know.valve("7") in (None, "conflict")                # nothing left: ask
