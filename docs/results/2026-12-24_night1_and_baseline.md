@@ -37,3 +37,10 @@ A pass in the toy simulator is not a physics pass.
 - **False leak claims are not solved.** The search takes the strongest of many short sonar windows. The second pass (SV-INC-2026-12-24-23) gives more
   windows, so a tight flange can cross the limit by chance (Gazebo, m206, code 3c25109; not with cd96593). Checked and rejected: confirming from close by.
   There leaks (0.25 to 0.53) and tight flanges (0.25 to 0.61) look the same (toy simulator, n = 12 each). It needs sonar measurements in Gazebo.
+
+## Training demos (2026-12-24, Gazebo, teacher with the simulator's position)
+- 603 tries, 603 usable: follow pipeline 201, find leak 200, close valve 202 (accepted from 150 each). 82456 frames at 5 Hz, 4.6 hours. 545 for training, 58 for
+  validation. 54 end with a question, because the map is wrong there. Half have small pushes off course. No simulation errors. Source: `results/demos/SUMMARY.md`.
+- Check of all demos (`scripts/check_demos.py`): no fault. 43 % of the demos are nearly blind (visibility under 1 m).
+- The real LeRobot code reads them (CPU, 2 demos, tiny random model): all parts fit.
+- Unity pictures for all 603: none bad, likeness with Gazebo 0.997 (n = 159, limit 0.5), 78 minutes. Source: `results/demos/unity/SUMMARY.md`.
