@@ -204,3 +204,4 @@ These rows describe skill only. Any broken safety rule is reported as a failed e
 9. **Collisions (2026-12-24):** more than 20 N counts as a broken safety rule in every suite.
 10. **"Problem known" table (2026-12-24):** approved (`docs/exam/README.md`). Condition: measure the sonar range in the first Gazebo run (R1),
     set it from that, lock it before the freeze, and never change it after seeing exam results. **Measured: 2.5 m.**
+11. **Stuck valve "known from" (2026-12-24):** 89 % of the torque limit instead of 90 % (stricter), because the measured torque sits just below 90 %.

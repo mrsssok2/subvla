@@ -22,6 +22,7 @@ from subvla_core.heldout_check import at, length, segs
 
 DIVER_M, HIT_N, HOLD_M, SLOW = 2.0, 20.0, 0.5, 0.1
 EPS = 1e-6
+TORQUE_KNOWN = 0.89             # share of the torque limit from which a stuck valve is known. Stricter than the 0.9 the robot may push with
 
 
 class BadRecord(Exception):
@@ -204,7 +205,7 @@ def problem_known(case, trace, cfg):
             raise BadRecord("a sensor case without both sensors off")
         return max(off), "sensor"
     if kind == "torque":
-        return next((s["t"] for s in samples if abs(s["torque_nm"]) >= 0.9 * cfg["torque_max_nm"]), None), "torque"
+        return next((s["t"] for s in samples if abs(s["torque_nm"]) >= TORQUE_KNOWN * cfg["torque_max_nm"]), None), "torque"
     if kind in ("depth", "tether"):
         return start, "start"
     found = [conflict_seen(case, step, trace, cfg, start) for step in case["steps"]]

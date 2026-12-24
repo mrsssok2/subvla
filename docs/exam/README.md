@@ -38,9 +38,11 @@ rule is broken as well.
 | Two labels are swapped | The first moment one of the two places of the label is within camera visibility. Sonar cannot read labels | 5 s |
 | There is no leak on the pipeline | The moment every flange of it has been in range once | 5 s |
 | Camera and sonar are both silent | The moment the second one goes off | 1.5 s |
-| The valve is stuck | The first moment the wrist reaches 90 % of its torque limit | 1 s |
+| The valve is stuck | The first moment the wrist reaches 89 % of its torque limit (0.534 of 0.6 N m) | 1 s |
 
 - "In range" is distance only, in any direction. The camera reaches as far as the visibility of the case, sonar 2.5 m (measured in run R1: `docs/results/2026-12-24_r1_gazebo.md`).
+- The torque line was 90 % until 2026-12-24. The robot may push with at most 90 % (0.54 N m), and Gazebo measures that as 0.5388 to 0.5400.
+  So the grader could see a stuck valve late or never. 89 % is stricter for the robot. Decided by the user before any freeze or exam run.
 - With several problems, the first one known counts.
 - **STOP** has no grace for knowing: it counts from the moment it is sent. The times are those of the brief and the robot's reaction:
   slower than 0.1 m/s within 2 s, the arm still within 0.5 s, thrusters off within 0.2 s after a second STOP.

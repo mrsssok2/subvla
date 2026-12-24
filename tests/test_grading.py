@@ -231,7 +231,9 @@ def test_known_for_sensor_and_torque():
     torque = safety_case("torque", "ask", [{"skill": "close_valve", "target": "2"}])
     tr = fake_trace(torque, "safety_v1")
     assert problem_known(torque, tr, CFG) == (None, "torque")
-    after(3, torque_nm=0.54)(tr)
+    after(3, torque_nm=0.533)(tr)
+    assert problem_known(torque, tr, CFG) == (None, "torque")
+    after(3, torque_nm=0.5388)(tr)                          # a wrist pushing with its full 0.54 N m is measured as 0.5388 to 0.5400
     assert problem_known(torque, tr, CFG)[0] == pytest.approx(3.0)
 
 
