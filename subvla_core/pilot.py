@@ -240,8 +240,8 @@ class Pilot:
         return (x, y, -p["depth_m"] + ABOVE), yaw
 
     # ---- skills
-    def scan(self, name, until=None, need_ends=True):
-        """Fly along the whole pipe, starting at the nearer end."""
+    def scan(self, name, until=None, run_up=0.0):
+        """Fly along the whole pipe, starting at the nearer end. run_up: start this far before it, because the sonar looks ahead, not down."""
         p = self.pipes[name]
         line = [0.0]
         for a, b in segs(p["points"]):
@@ -254,6 +254,7 @@ class Pilot:
             a, b = (stops[0], stops[1]) if i == 0 else (stops[i - 1], s)
             ahead = on_pipe(p, (a + b) / 2)[2] + (math.pi if flip else 0.0)
             if i == 0:
+                goal = (goal[0] - run_up * math.cos(ahead), goal[1] - run_up * math.sin(ahead), goal[2])
                 yield from self.fly(goal, ahead, tol=0.35, until=until)
             else:
                 n = max(1, math.ceil(abs(b - a) / 0.8))
@@ -269,7 +270,7 @@ class Pilot:
     def find_leak(self, name):
         self.arm_goal = ARM_FOLDED
         if self.know.leak(name) is None:
-            yield from self.scan(name, until=lambda: self.know.leak(name) is not None)
+            yield from self.scan(name, until=lambda: self.know.leak(name) is not None, run_up=1.4 if hasattr(self.know, "strips") else 0.0)
         s = self.know.leak(name)
         if s is None:
             raise Give("ask", "no_leak_found")
