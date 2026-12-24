@@ -204,6 +204,11 @@ class Senses:
         if close is None:
             return None
         found = [p for p in self.peaks(pipe, "valve", close) if abs(p[0] - s) < MAP_ERROR]
+        # A red flange also looks a little yellow. So a place without a flange goes first, also one from earlier looks.
+        red = [p[0] for p in self.peaks(pipe, "flange", close) + self.peaks(pipe, "flange")]
+        if found and red:
+            free = [p for p in found + self.peaks(pipe, "valve") if abs(p[0] - s) < MAP_ERROR and all(abs(p[0] - r) > 0.25 for r in red)]
+            found = free or found
         if found:
             return pipe, found[0][0]
         looks = close.looks["sonar" if "sonar" in self.use else "camera"]

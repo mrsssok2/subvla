@@ -52,3 +52,11 @@ def test_leak_is_not_claimed_from_a_plain_echo_and_not_missed_near_the_start(see
     q = next(q for q in p["parts"] if q.get("leaking"))
     said = next(e for e in r["events"] if e["kind"] == "report")
     assert said["flange"] == q["name"] and math.dist(said["position"][:2], at(p["points"], q["along_m"])) < 0.5
+
+
+@pytest.mark.parametrize("valve,flange,offset", [(2.0, 1.31, -0.35), (2.76, 2.07, -0.3), (2.5, 1.75, -0.2)])
+def test_a_red_flange_next_to_the_valve_is_not_the_valve(valve, flange, offset):
+    """Development suites, seed 1: the flange was taken for the valve, its number read, and the robot asked for help."""
+    parts = [{"type": "valve", "name": "1", "along_m": valve, "state": "open", "stiffness": "normal"}, {"type": "flange", "name": "F6", "along_m": flange, "leaking": False}]
+    pipe = {"name": "A", "points": [[-3, 0], [3, 0]], "depth_m": 10, "diameter_m": 0.3, "parts": parts}
+    assert flight([VALVE], "Close valve 1", 7.0, pipelines=[pipe], map={"offset_m": [offset, 0.1], "wrong": []})["ok"]
