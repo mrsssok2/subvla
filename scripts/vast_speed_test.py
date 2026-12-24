@@ -13,6 +13,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -137,6 +138,49 @@ def login(ident, a, info, until):
         time.sleep(a.poll)
 
 
+JOB = """cd /workspace && (bash job.sh; echo $? > job.exit) > job.out 2>&1 &
+while [ ! -f /workspace/job.exit ]; do
+  sleep 20; echo "SUBVLA $(date -u +%T) RAM free MB $(free -m | awk '/Mem/ {print $7}'), GPU $(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader 2>&1 | head -1)"
+  f=$(ls -t /workspace/subvla/runs/*.log /workspace/job.out 2>/dev/null | head -1); echo "$f: $(tail -c 200 $f | tr '\\r\\n' '  ')"
+done
+tail -c 1500 /workspace/job.out; for f in /workspace/subvla/runs/*.log; do echo "== $f"; tail -c 1500 $f; done
+echo "SUBVLA SUMMARY $(tr -d '\\n' < /workspace/subvla/runs/summary.json)"
+"""
+
+
+def summary_in(text):
+    """The numbers from the box's own output, for the case that no connection is possible any more."""
+    found = re.findall(r"SUBVLA SUMMARY (\{.*\})", text)
+    try:
+        return json.loads(found[-1]) if found else None
+    except ValueError:
+        return None
+
+
+def follow(ssh, left, info, poll, logs, patience=180):
+    """Waits for the job. It runs on its own in the box, a broken connection does not end it (SV-INC-2026-12-24-31)."""
+    seen = time.time()
+    info["lost_connections"] = 0
+    while left() > 0:
+        try:
+            r = ssh("cat /workspace/job.exit 2>/dev/null; true", capture_output=True, text=True, timeout=30)
+            ok, text = r.returncode == 0, r.stdout.strip()
+        except subprocess.TimeoutExpired:
+            ok, text = False, ""
+        if ok:
+            seen = time.time()
+            if text:
+                return int(text)
+        else:
+            info["lost_connections"] += 1
+            if summary_in(logs()):              # finished, only the way back is gone
+                return "connection lost, job finished"
+            if time.time() - seen > patience:
+                return "connection lost"
+        time.sleep(max(poll, 5))
+    return "time limit"
+
+
 def start_command(minutes, key):
     """What the box runs from its start, as our own program (not Vast's SSH mode: the PyTorch image has no login service, SV-INC-2026-12-24-30).
     First the clock that deletes the box by itself (CONTAINER_ID and CONTAINER_API_KEY come from Vast), then our login service. All output lands in `vastai logs`."""
@@ -198,7 +242,6 @@ def run(a):
         key = ["-i", str(a.key.with_suffix(""))]
         who, port = login(ident, a, info, t0 + READY)
         info["start_minutes"] = round((time.time() - t0) / 60, 1)
-        go = lambda cmd, **k: subprocess.run(["ssh", *SSH, *key, "-p", port, who, cmd], timeout=max(5, left()), **k)
         test = "import sys, urllib.request as u; [u.urlopen(x, timeout=20).read(100) for x in sys.argv[1:]]"
         r = subprocess.run(["ssh", *SSH, *key, "-p", port, who, f"{PATH}python3 -c '{test}' {NEEDS} && mkdir -p /workspace"], capture_output=True, text=True,
                            timeout=max(30, t0 + READY - time.time()))
@@ -213,16 +256,20 @@ def run(a):
         rest = a.max_inr - (time.time() - t0) / 3600 * p["inr_h"] - p["once_inr"]
         work = (f"{PATH}cd /workspace && echo '{want}  subvla_upload.tar' | sha256sum -c && tar -xf subvla_upload.tar && mkdir -p subvla && tar -xf code.tar -C subvla && cd subvla && "
                 f"python3 scripts/vla_box.py box --model camera_sonar --inr-per-hour {p['inr_h']} --max-inr {rest:.0f} --pilot")
-        try:
-            code = go(work).returncode
-        except subprocess.TimeoutExpired:
-            code = "time limit"
+        ssh = lambda cmd, **k: subprocess.run(["ssh", *SSH, *key, "-p", port, who, cmd], **k)
+        both = {"job.sh": work, "watch.sh": JOB}
+        put = " && ".join(f"echo {base64.b64encode(t.encode()).decode()} | base64 -d > /workspace/{n}" for n, t in both.items())
+        if ssh(f"{put} && (setsid nohup bash /workspace/watch.sh > /proc/1/fd/1 2>&1 < /dev/null &)", timeout=60).returncode:        # into the box's own output: `vastai logs` keeps it
+            raise Stop("the job could not be started")
+        code = follow(ssh, left, info, a.poll, lambda: vast("logs", ident, "--tail", 50, raw=False, check=False))
+        got = a.out / f"box_{ident}"
+        got.mkdir(exist_ok=True)
         for what in ("json", "log"):            # also after a failure: they say why
-            subprocess.run(["scp", "-r", *SSH, *key, "-P", port, f"{who}:/workspace/subvla/runs/*.{what}", str(a.out)], timeout=60)
+            subprocess.run(["scp", "-r", *SSH, *key, "-P", port, f"{who}:/workspace/subvla/runs/*.{what}", str(got)], timeout=60)
         info["exit_code"] = code
         info["result"] = "OK" if code == 0 else "FAILED"
-        if code == 0:
-            info["seconds_per_step"] = json.loads((a.out / "summary.json").read_text())["seconds_per_step"]
+        if code == 0 and (got / "summary.json").exists():
+            info["seconds_per_step"] = json.loads((got / "summary.json").read_text())["seconds_per_step"]
     except subprocess.TimeoutExpired:
         info["result"] = "STOPPED: time limit"
     except Stop as e:
@@ -235,6 +282,11 @@ def run(a):
                 (a.out / f"{name}_{ident}.log").write_text(vast("logs", ident, "--tail", 300, *more, raw=False, check=False))
             except (Stop, subprocess.TimeoutExpired):
                 pass
+        inside = summary_in((a.out / f"box_{ident}.log").read_text()) if (a.out / f"box_{ident}.log").exists() else None
+        if inside:
+            info["inside"] = inside
+            if "seconds_per_step" in inside and "seconds_per_step" not in info:
+                info |= {"seconds_per_step": inside["seconds_per_step"], "result": "OK, numbers from the box's log"}
         boxes = [ident] if ident is not None else ours(vast("show", "instances", check=False) or [])
         info["deleted"] = all([delete(i) for i in boxes])
         info["minutes_rented"] = round((time.time() - t0) / 60, 1)
@@ -247,7 +299,7 @@ def run(a):
     print(json.dumps(info, indent=1))
     if not info["deleted"]:
         print("\n!!! THE BOX MAY STILL BE RUNNING: delete it at https://cloud.vast.ai/instances/ !!!")
-    return 0 if info["result"] == "OK" and info["deleted"] else 1
+    return 0 if info["result"].startswith("OK") and info["deleted"] else 1
 
 
 def main():

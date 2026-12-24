@@ -107,8 +107,40 @@ def inside():
     stats = json.loads((work / "video/meta/stats.json").read_text())["action"]
     print(f"served plans {a.shape}, same seed = same plans, 4 different candidates, spread {np.abs(a - np.array(stats['mean'])).max():.1f}", flush=True)
     stop.set()
+    small_checkpoint(work, out, policy, cfg, T)
     print("ALL PARTS FIT", flush=True)
     os._exit(0)
+
+
+def small_checkpoint(work, base, policy, cfg, T):
+    """vla_run.py: a checkpoint without the frozen weights and the optimizer becomes a whole one again, and LeRobot can go on from it. No training step."""
+    import torch
+    from lerobot.utils.train_utils import save_checkpoint
+    from safetensors.torch import load_file
+
+    from scripts.vla_run import pack_light, unpack_light
+    train = [p for p in policy.parameters() if p.requires_grad]
+    with torch.no_grad():
+        for p in train:
+            p.add_(0.01)                        # changed by hand, not learned
+    opt = policy.config.get_optimizer_preset().build(policy.get_optim_params())
+    sched = policy.config.get_scheduler_preset().build(opt, 100)
+    for _ in range(7):
+        sched.step()
+    (work / "light").mkdir()
+    save_checkpoint(work / "000007", 7, cfg, policy, opt, sched)
+    (work / "000007/training_state/optimizer_state.safetensors").touch()
+    pack_light(work / "000007", base / "model.safetensors", work / "light/m_000007.tar")
+    unpack_light(work / "light/m_000007.tar", base / "model.safetensors", work / "again")
+    a, b = (load_file(str(work / d / "pretrained_model/model.safetensors")) for d in ("000007", "again"))
+    assert a.keys() == b.keys() and all(torch.equal(a[k], b[k]) for k in a)
+    assert not (work / "again/training_state/optimizer_state.safetensors").exists()
+    opt2 = policy.config.get_optimizer_preset().build(policy.get_optim_params())
+    step, _, sched2 = T.load_training_state(work / "again", opt2, policy.config.get_scheduler_preset().build(opt2, 100))
+    assert step == 7 and sched2.last_epoch == 7
+    big, small = ((work / f).stat().st_size for f in ("000007/pretrained_model/model.safetensors", "light/m_000007.tar"))
+    share = sum(p.numel() for p in train) / sum(p.numel() for p in policy.parameters())
+    print(f"small checkpoint: {small / big:.0%} of the whole one ({share:.0%} of the weights are trained), whole again without a difference, goes on at step {step}", flush=True)
 
 
 def main():

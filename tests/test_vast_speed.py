@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -26,7 +27,7 @@ elif a[:2] == ["show", "instances"]:
 elif a[:2] == ["show", "instance"]:
     print(json.dumps(boxes[-1]))
 elif a[0] == "logs":
-    print("what the box printed")
+    print("what the box printed" + ('\\nSUBVLA SUMMARY {{"seconds_per_step": 0.7, "result": "PILOT OK"}}' if mode == "cut_finished" else ""))
 elif a[:2] == ["destroy", "instance"]:
     n = d + "/tries"; k = int(open(n).read()) + 1 if os.path.exists(n) else 1; open(n, "w").write(str(k))
     if mode != "stubborn" and (mode != "slow_delete" or k >= 3):
@@ -34,11 +35,12 @@ elif a[:2] == ["destroy", "instance"]:
 '''
 SSH = '''#!{py}
 import os, sys
-mode = os.environ.get("FAKE_MODE", ""); open(os.environ["FAKE_DIR"] + "/calls.txt", "a").write("ssh " + sys.argv[-1][:400] + "\\n")
+mode = os.environ.get("FAKE_MODE", ""); open(os.environ["FAKE_DIR"] + "/calls.txt", "a").write("ssh " + sys.argv[-1][:9000] + "\\n")
 if sys.argv[-1] == "true" and mode == "no_login": print("Permission denied (publickey).", file=sys.stderr); sys.exit(255)
 if "urlopen" in sys.argv[-1] and mode == "no_hub": sys.exit(1)
-if "vla_box.py" in sys.argv[-1] and mode == "job_hangs": __import__("time").sleep(20)
-if "vla_box.py" in sys.argv[-1]: sys.exit(1 if mode == "job_fails" else 0)
+if "job.exit 2>" in sys.argv[-1]:
+    if mode in ("cut", "cut_finished"): sys.exit(255)
+    print({{"job_fails": "1", "job_hangs": ""}}.get(mode, "0"))
 '''
 SCP = '''#!{py}
 import json, os, sys
@@ -63,6 +65,11 @@ def world(tmp_path, monkeypatch):
     return tmp_path
 
 
+def clock(monkeypatch):
+    t = [0.0]
+    monkeypatch.setattr(V, "time", SimpleNamespace(time=lambda: t[0], sleep=lambda s: t.__setitem__(0, t[0] + 10)))      # not the clock of subprocess
+
+
 def go(world, monkeypatch, mode="", inr="45"):
     monkeypatch.setenv("FAKE_MODE", mode)
     monkeypatch.setattr(sys, "argv", ["x", "run", "--max-inr", inr, "--tar", str(world / "t.tar"), "--sha256", "abc", "--key", str(world / "k.pub"), "--out", str(world / "out"), "--poll", "0"])
@@ -77,7 +84,7 @@ def test_good_run(world, monkeypatch):
     assert code == 0 and boxes == [] and info["deleted"] and info["offer"] == 2 and info["result"] == "OK"
     assert info["test_inr"] <= 45 and info["full_run"]["rows"][0]["models"] == 1
     calls = (world / "calls.txt").read_text()
-    assert "--pilot" in calls and "heldout" not in calls
+    assert "job.sh" in calls and "heldout" not in calls
     assert all("/opt/conda/bin" in c for c in calls.splitlines() if c.startswith("ssh") and "python3" in c)
 
 
@@ -93,10 +100,18 @@ def test_a_box_that_cannot_be_deleted_is_shouted_about(world, monkeypatch, capsy
 
 
 def test_a_job_cut_off_by_the_time_limit_still_leaves_its_logs(world, monkeypatch):
-    real = V.subprocess.run
-    monkeypatch.setattr(V.subprocess, "run", lambda cmd, **k: real(cmd, **(k | {"timeout": 1} if "vla_box.py" in str(cmd[-1]) else k)))
+    clock(monkeypatch)
     code, info, boxes = go(world, monkeypatch, "job_hangs")
-    assert code == 1 and boxes == [] and info["exit_code"] == "time limit" and (world / "out/summary.json").exists()
+    assert code == 1 and boxes == [] and info["exit_code"] == "time limit" and (world / "out/box_77/summary.json").exists()
+
+
+@pytest.mark.parametrize("mode,good", [("cut", False), ("cut_finished", True)])
+def test_a_broken_connection_does_not_lose_the_numbers(world, monkeypatch, mode, good):
+    """Box 67786765: the connection broke in the middle, the job and everything it said were lost."""
+    clock(monkeypatch)
+    code, info, boxes = go(world, monkeypatch, mode)
+    assert boxes == [] and info["deleted"] and info["lost_connections"] >= 1 and (code == 0) == good
+    assert info.get("seconds_per_step") == (0.7 if good else None) and ("connection lost" in info["exit_code"])
 
 
 def test_a_box_without_hugging_face_is_given_back_before_the_upload(world, monkeypatch):
@@ -114,9 +129,7 @@ def test_no_box_in_china_even_if_it_is_the_cheapest():
 
 def test_a_box_that_refuses_the_login_is_given_back_soon_and_says_why(world, monkeypatch):
     """Box 67773816 ran for 33 paid minutes without a login, and nothing was written down."""
-    t = [0.0]
-    monkeypatch.setattr(V.time, "time", lambda: t[0])
-    monkeypatch.setattr(V.time, "sleep", lambda s: t.__setitem__(0, t[0] + 10))
+    clock(monkeypatch)
     code, info, boxes = go(world, monkeypatch, "no_login")
     assert code == 1 and boxes == [] and "login" in info["result"] and "Permission denied" in info["login"][0] and 9 < info["minutes_rented"] < 11
     assert "what the box printed" in (world / "out/box_77.log").read_text()

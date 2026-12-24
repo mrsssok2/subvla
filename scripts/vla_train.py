@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""lerobot-train (0.4.2) with three changes. ONLY for the rented box, never on the laptop (CLAUDE.md rule 4). Same arguments as lerobot-train, plus:
+"""lerobot-train (0.4.2) with four changes. ONLY for the rented box, never on the laptop (CLAUDE.md rule 4). Same arguments as lerobot-train, plus:
 
   --subvla.camera_only     the comparison model: its sonar picture is always black
 1. Noise and missing sensors (config/vla.yaml, dropout) are made anew whenever a sample is read.
 2. The model takes its sizes from our data. The base checkpoint's own list (6 actions) would cut our actions when flying.
 3. LeRobot 0.4.2 looks for the padding mask under a wrong name ("actions_id_pad"), so padding is never masked. It gets both names here.
+4. A continued run may come without the optimizer's state (small checkpoints, vla_run.py): then the optimizer starts afresh, step and learning rate go on.
 Stops at once when the loss is not a number.
 """
 import sys
@@ -72,6 +73,18 @@ def patch(train, camera_only):
         if not np.isfinite(tracker.loss.val):
             raise SystemExit("STOP: the loss is not a number")
         return tracker, out
+    load_state = train.load_training_state
+
+    def state(checkpoint, optimizer, scheduler):
+        d = Path(checkpoint) / "training_state"
+        if (d / "optimizer_state.safetensors").exists():
+            return load_state(checkpoint, optimizer, scheduler)
+        from lerobot.optim.schedulers import load_scheduler_state
+        from lerobot.utils.random_utils import load_rng_state
+        from lerobot.utils.train_utils import load_training_step
+        load_rng_state(d)
+        return load_training_step(d), optimizer, load_scheduler_state(scheduler, d) if scheduler is not None else None
+    train.load_training_state = state
     train.make_dataset = lambda cfg: Sensors(make_dataset(cfg), load_config(), camera_only)
     train.make_policy, train.make_pre_post_processors, train.update_policy = policy, pre_post, checked
 
