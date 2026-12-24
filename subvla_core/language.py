@@ -32,6 +32,8 @@ class Parsed:
 
 def normal(text):
     t = " " + text.lower().replace("’", "'").replace("-", " ") + " "
+    # "Before you close valve 6. Inspect ..." is half a sentence: speech recognition writes a full stop where the text had a comma
+    t = re.sub(r"^\s*(before|after|once|when|as soon as) (?!that\b)([^,;.]+)\. (?=\S)", r" \1 \2, ", t)
     t = re.sub(rf"(?:\b(?:number|num|no)\b\.?|#)\s*(?=(?:\d|{'|'.join(NUMBERS)})\b)", "", t)     # whole word: "not" is not "no."
     for w, d in NUMBERS.items():
         t = re.sub(rf"\b(valve|flange|f)\s+{w}\b", rf"\1 {d}", t)

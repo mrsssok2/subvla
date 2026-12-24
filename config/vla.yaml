@@ -1,0 +1,34 @@
+# Settings of the VLA pipeline (block A6). Not safety limits: those are only in config/safety.yaml. All values ASSUMED until the dev test.
+fps: 5                          # one training frame per camera picture (cameras and sonar run at 5 Hz)
+chunk: 50                       # frames per plan, as in smolvla_base: 10 s, of which only the start is used
+plans: 4                        # candidate plans per request; the danger checker picks one
+replan_s: 0.4                   # a new request this often
+delay_s: 0.2                    # simulated thinking time: a plan is used this long after its pictures. The measured latency must stay below it
+done_frames: 3                  # "done" and "ask" must hold on average over this many frames
+turned_deg: 80                  # "done" at a valve counts only after the closed jaws turned this far
+step_time_s: {follow_pipeline: 70, find_leak: 70, close_valve: 80}      # longer: hold and ask
+server_wait_s: 5                # no answer from the model this long = the robot's own fault
+
+dropout:                        # share of training samples, camera + sonar model. The rest shows both
+  camera: 0.25                  # both cameras go dark
+  sonar: 0.15
+noise: true                     # camera noise and sonar speckle are added during training, new every time
+
+record:
+  per_skill: 200
+  wrong_map: 0.15               # share of demos where the map is wrong about the target and the teacher asks
+  bump: 0.5                     # share of demos with small pushes off course; the label stays the teacher's correction
+  tail_s: 3.0                   # keep recording "done" / "ask" while holding. Needed: LeRobot 0.4.2 repeats the last frame as padding
+  val: 0.1
+
+train:
+  policy: lerobot/smolvla_base
+  lerobot: 0.4.2                # same as gurdy4 (trained on Vast, ran on this laptop). 0.7 has breaking changes
+  steps: 20000
+  batch: 64
+  probe_steps: 100
+  save_every: 2500
+
+models:                         # inference
+  image: gurdy3/vla:cuda        # existing image, read-only use
+  tokenizer: models/smolvlm2_meta

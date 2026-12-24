@@ -107,6 +107,12 @@ class ToySim:
         shape = (sonar.ROWS, sonar.BEAMS)
         return sonar.picture(d.reshape(shape), raycast.echoes(who, world).reshape(shape), self.rng)
 
+    def show(self, f):
+        """Put everything where it was at a recorded moment (recorder.py). For making pictures only."""
+        self.t, self.pos, self.R = f["t"], np.array(f["pos"], float), np.array(f["R"], float)
+        self.arm, self.wrist, self.jaw = list(f["arm"]), f["wrist"], f["jaw"]
+        self.angle = {k: 90.0 * v for k, v in f["valves"].items()}
+
     def tether_nodes(self):
         if self.tether:
             return self.tether.nodes()
@@ -190,3 +196,12 @@ class ToySim:
     def close(self):
         if self.tether:
             self.tether.close()
+
+
+def make_toy(case, seed, sensors, tether):
+    """Same arguments as worker.gazebo."""
+    from subvla_core.tether import Tether
+    sim = ToySim(case, seed, tether=None if tether == "winch" else tether)
+    if tether == "winch":
+        sim.tether = Tether((0, 0, 0), sim.pos + sim.R @ TETHER_POINT, solids(case))
+    return sim

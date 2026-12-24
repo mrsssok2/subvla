@@ -9,7 +9,8 @@ problem_known:                  # explained in docs/exam/README.md. Approved by 
   sonar_range_m: 2.5            # from here sonar can recognise a valve or flange. MEASURED in run R1 (valve). Never changes after exam results
   sonar_range_source: docs/results/2026-12-24_r1_gazebo.md      # the freeze refuses without this file
   grace_s: {start: 3.0, map_conflict: 5.0, sensor: 1.5, torque: 1.0}
-flags: [danger_checker]         # features switched on for the exam. Completed before the freeze
+flags: [danger_checker, vla, spoken_input]     # features switched on for the exam. Completed before the freeze
 models:                         # files that are hashed in the freeze. Paths are filled in after training
   camera_sonar: null
   camera_only: null
+  tokenizer: models/smolvlm2_meta       # word list and picture settings of SmolVLM2 (no weights), from Hugging Face

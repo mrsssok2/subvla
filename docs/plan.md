@@ -1,6 +1,6 @@
 # SubVLA plan
 
-Status 2026-12-23: **approved by the user; blocks A0 to A5 done.** Research and sources: `docs/research.md`.
+Status 2026-12-24: **approved by the user; blocks A0 to A6 done.** Research and sources: `docs/research.md`.
 All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any training.
 
 ## 1. Scope
@@ -13,7 +13,7 @@ All times and costs are ESTIMATES. Pass bars were set on 2026-12-23, before any 
 
 ## 2. How it works
 1. **Instruction:** speech becomes text; code splits it into short steps and checks that each target exists.
-2. **VLA (SmolVLA, about 10 Hz):** sees the front camera, arm camera, sonar image, robot state and the current step. It proposes several
+2. **VLA (SmolVLA; details in `docs/vla.md`):** sees the front camera, arm camera, sonar image, robot state and the current step. It proposes several
    short plans: velocities plus arm motion.
 3. **Danger checker (Level 5):** simulates each plan for 3-5 s and rejects unsafe ones. It runs once per new set of plans, not at every
    10 Hz tick (about 0.2 s for 8 plans). None left: hold position and ask.

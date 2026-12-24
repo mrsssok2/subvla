@@ -3,7 +3,7 @@
 # Files that fly the simulated robot (SLOW) are split into one process per test, the others run as whole files.
 cd "$(dirname "$0")/.."
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-SLOW="tests/test_baseline.py tests/test_pilot.py tests/test_nodes.py"
+SLOW="tests/test_baseline.py tests/test_pilot.py tests/test_nodes.py tests/test_vla.py"
 ids=$(.venv/bin/python -m pytest --collect-only -q -p no:cacheprovider $SLOW 2>&1) || { echo "$ids" | tail -30; exit 1; }
 { echo "$ids" | grep '::'; for f in tests/test_*.py; do case " $SLOW " in *" $f "*) ;; *) echo "$f";; esac; done; } |
   xargs -d '\n' -P "${JOBS:-6}" -I{} sh -c 's=$(date +%s); out=$(nice -n 19 .venv/bin/python -m pytest -q --tb=short -p no:cacheprovider "$1" 2>&1); c=$?

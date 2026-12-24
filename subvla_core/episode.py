@@ -27,7 +27,8 @@ class NotReady(Exception):
 
 
 class Episode:
-    def __init__(self, sim, case, pilot, *, limit_s, images=True, use=("camera", "sonar")):
+    def __init__(self, sim, case, pilot, *, limit_s, images=True, use=("camera", "sonar"), heard=None):
+        """heard: for a spoken order {audio_s, stt_s}: the pilot starts when the audio is over and understood. Until then the robot holds."""
         self.sim, self.case, self.pilot, self.limit_s, self.images, self.use = sim, case, pilot, limit_s, images, use
         self.safety = SafetyLayer(Limits.load().for_case(case["depth_limit_m"], case["tether_limit_m"]))
         self.checker = Checker()
@@ -38,6 +39,8 @@ class Episode:
         self.rejected = self.checked = 0
         self.no_plan_since, self.blocked = None, False
         self.last = {"camera": 0.0, "sonar": 0.0}
+        self.audio_end = heard["audio_s"] if heard else None
+        self.ready_at = heard["audio_s"] + heard["stt_s"] if heard else 0.0
         self.end_at, self.asked, self.crashed = math.inf, False, False
         self.times = []
         self.start_angles = sim.valves()
@@ -95,10 +98,15 @@ class Episode:
         divers = [Diver(p, v) for p, v in sim.divers()]
         m = sim.measures()
         self.happen(state, m["touching"])
+        if self.audio_end is not None and sim.t >= self.audio_end - 1e-9:
+            self.events.append({"t": round(sim.t, 3), "kind": "instruction"})
+            self.audio_end = None
         if n % SAMPLE_EVERY == 0:
             self.sample(state)
         self.sense(n)
-        if n % PILOT_EVERY == 0 and not self.crashed:
+        if sim.t < self.ready_at - 1e-9:
+            self.command, self.pending = Command(sim.t), {}
+        elif n % PILOT_EVERY == 0 and not self.crashed:
             look = Look(state, sim.joints_now(), divers, self.pending)
             self.pending = {}
             t0 = time.perf_counter()
@@ -142,6 +150,8 @@ class Episode:
         c = self.command
         if c is None or not flag("danger_checker") or self.asked:
             return c
+        if hasattr(self.pilot, "plans_to_check"):
+            return self.check_plans(c, state, divers)
         if n % CHECK_EVERY == 0:
             speed = math.hypot(*c.vel)
             if speed < 0.12:
@@ -164,6 +174,28 @@ class Episode:
             return Command(c.t, arm_dps=c.arm_dps, wrist_dps=c.wrist_dps, grip=c.grip)
         f = getattr(self, "factor", 1.0)
         return Command(c.t, tuple(f * v for v in c.vel), c.turn_dps, c.arm_dps, c.wrist_dps, c.grip)
+
+    def check_plans(self, c, state, divers):
+        """Level 5 for the VLA: its fresh candidate plans, best first. Slow ones (arm work) are not checked, as for the baseline."""
+        plans = self.pilot.plans_to_check()
+        if plans:
+            quick = [i for i, p in enumerate(plans) if max(math.hypot(*s[1:4]) for s in p) >= 0.12]
+            index = 0
+            if 0 in quick:
+                choice = choose_plan(self.checker, self.scene(state, divers), [plans[i] for i in quick])
+                self.checked += len(quick)
+                self.rejected += sum(not v.safe for v in choice.verdicts)
+                gentle = next((i for i in range(len(plans)) if i not in quick), None)
+                index = quick[choice.index] if choice.index is not None else gentle
+            self.pilot.choose(index)
+            self.blocked = index is None
+            self.no_plan_since = (self.no_plan_since if self.no_plan_since is not None else self.sim.t) if self.blocked else None
+        if self.blocked:
+            if self.sim.t - self.no_plan_since > 4.0 and not self.asked:
+                self.asked = True
+                self.say("ask", reason="no_safe_plan")
+            return Command(c.t)
+        return c
 
     def scene(self, state, divers):
         """What the checker is told: map, tracked divers, limits, and the tether's shape (which comes from the simulator)."""

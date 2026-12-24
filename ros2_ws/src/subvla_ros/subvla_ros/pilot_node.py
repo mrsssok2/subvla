@@ -1,4 +1,4 @@
-"""The scripted baseline as a node. The VLA node of block A6 takes the same topics."""
+"""The pilot as a node: the scripted baseline, or the VLA with its flag (subvla_core/nodes.py, make_pilot)."""
 import json
 
 from sensor_msgs.msg import Image

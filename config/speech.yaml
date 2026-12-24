@@ -1,0 +1,11 @@
+# Spoken orders (flag spoken_input). Existing image and model files, used read-only. Hashes are checked before use.
+image: gurdy2/voice:cpu
+memory: 3g
+threads: 4
+stt_max_s: 15.0                 # the measured time for understanding is waited in the simulation too, at most this long
+mounts: {~/p5_models/tts: /tts, ~/p5_models/whisper-turbo-ct2: /stt, ~/p5_piper312: /piper}
+files:
+  voice: {path: ~/p5_models/tts/piper-lessac.onnx, sha256: 5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f}
+  ears: {path: ~/p5_models/whisper-turbo-ct2/model.bin, sha256: e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da}
+# Vocabulary hint for Whisper: the words of the robot's three skills, from the exam brief
+prompt: "Follow pipeline A. Follow pipeline B. Find the leaking flange on pipeline C. Close valve 3. Shut valve 7."

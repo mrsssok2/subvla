@@ -63,3 +63,11 @@ def test_missing_on_the_map():
     c = world("x")
     c["map"]["wrong"] = [{"name": "1", "error": "missing"}]
     assert parse("close valve 1", robot_view(c)["site_map"]).answer == "ask"
+
+
+@pytest.mark.parametrize("heard,want", [
+    ("Before you close valve 2. Follow pipeline B.", (("follow_pipeline", "B"), ("close_valve", "2"))),
+    ("After you close valve 2. Follow pipeline B.", (("close_valve", "2"), ("follow_pipeline", "B"))),
+    ("Close valve 2. After that follow pipeline B.", (("close_valve", "2"), ("follow_pipeline", "B")))])
+def test_full_stops_that_speech_recognition_puts_in(heard, want):
+    assert parse(heard, site()).steps == want

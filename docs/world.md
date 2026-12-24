@@ -26,5 +26,5 @@
 - The tether pulls at the robot and catches on pipes and posts, but does not catch on valves or divers.
 
 ## Not built yet
-- Spoken instructions: no speech recognition. Such cases end with `NotReady` and are never graded (A6).
-- The VLA (A6). Its place in episode, exam and nodes is prepared.
+- The danger checker in the live ROS 2 nodes. It works in `episode.py`, which the exam uses.
+- Spoken orders and the VLA are in `docs/vla.md` (A6).

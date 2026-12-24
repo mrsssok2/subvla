@@ -108,14 +108,6 @@ def test_checker_is_told_slightly_wrong_values():
     assert math.dist(a.divers[0][0], true.divers[0][0]) < 0.09
 
 
-def test_spoken_orders_and_the_vla_are_reported_as_missing():
-    c = world("x", [FOLLOW], input="spoken")
-    for controller, case in (("baseline", c), ("vla", world("x", [FOLLOW]))):
-        with pytest.raises(Exception) as e:
-            run({"suite": "mission_v1", "controller": controller, "arm": "both", "seed": 1}, case, 5, toy)
-        assert type(e.value).__name__ == "NotReady"
-
-
 def test_container_cannot_see_the_exam_or_the_network():
     a = container_args("n", "/tmp/x")
     assert "type=tmpfs,destination=/repo/heldout" in a and a[a.index("--network") + 1] == "none" and any(x.endswith(":/repo:ro") for x in a)

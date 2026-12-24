@@ -10,9 +10,11 @@ lock-step (episode.py), so that a slow computer cannot change a result. The node
 import dataclasses
 import json
 import math
+import os
 
 import numpy as np
 
+from subvla_core.flags import flag
 from subvla_core.messages import Command, Diver, Event, RobotState, SafeCommand
 from subvla_core.pilot import Look, baseline
 from subvla_core.safety import Limits, SafetyLayer
@@ -85,9 +87,18 @@ class SafetyLogic:
                                divers_t=self.divers_t, events=events, asks=asks)
 
 
+def make_pilot(view):
+    """The VLA with flag `vla` and a model server at SUBVLA_VLA_SOCKET, otherwise the scripted baseline."""
+    if not flag("vla"):
+        return baseline(view)
+    from subvla_core.vla_link import Client
+    from subvla_core.vla_pilot import VlaPilot, load_config
+    return VlaPilot(view, Client(os.environ["SUBVLA_VLA_SOCKET"], "camera_sonar", load_config()["server_wait_s"]))
+
+
 class PilotLogic:
-    """Starts a new baseline pilot for every instruction. The VLA takes its place in block A6 with the same inputs and outputs."""
-    def __init__(self, make=baseline):
+    """Starts a new pilot for every instruction. LIMIT: the danger checker works only in episode.py, not in the live nodes yet."""
+    def __init__(self, make=make_pilot):
         self.make, self.pilot = make, None
         self.state, self.joints, self.divers, self.images = None, None, [], {}
 

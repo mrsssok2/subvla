@@ -18,7 +18,7 @@ ANGLES = np.linspace(H_FOV / 2, -H_FOV / 2, BEAMS)      # column -> bearing, lef
 
 
 def picture(ranges, echo, rng):
-    """ranges, echo: [ROWS, BEAMS], column 0 = leftmost. Returns [BINS, BEAMS] in 0..1, row 0 = closest."""
+    """ranges, echo: [ROWS, BEAMS], column 0 = leftmost. Returns [BINS, BEAMS] in 0..1, row 0 = closest. rng None: without speckle and noise."""
     ok = np.isfinite(ranges) & (ranges >= R_MIN) & (ranges < R_MAX)
     row = np.clip((np.where(ok, ranges, 0) / BIN).astype(int), 0, BINS - 1)
     col = np.broadcast_to(np.arange(BEAMS), ranges.shape)
@@ -28,6 +28,8 @@ def picture(ranges, echo, rng):
     img[:, 1:-1] = 0.15 * img[:, :-2] + 0.7 * img[:, 1:-1] + 0.15 * img[:, 2:]
     r = (np.arange(BINS) + 0.5) * BIN
     img *= np.exp(-0.03 * r)[:, None]
+    if rng is None:
+        return np.clip(img, 0, 1).astype(np.float32)
     img *= rng.gamma(4.0, 0.25, img.shape)                      # speckle: average 1, spread 50 %
     img += np.abs(rng.normal(0, NOISE * (1 + r / 5)[:, None], img.shape))
     return np.clip(img, 0, 1).astype(np.float32)

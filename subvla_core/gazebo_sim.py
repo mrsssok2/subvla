@@ -65,7 +65,7 @@ class GazeboSim:
         self.file = tempfile.NamedTemporaryFile("w", suffix=".sdf", delete=False)
         self.file.write(world(case, sensors))
         self.file.close()
-        self.links, self.jump = None, None
+        self.links, self.jump, self.frame = None, None, None
         self.node = Node()
         for link in TOUCH:
             self.node.subscribe(Contacts, f"/touch/{link}", lambda m, link=link: self._touched(link, m))
@@ -127,6 +127,8 @@ class GazeboSim:
                 (x, y, z), yaw = self.jump
                 self.rov.set_world_pose_cmd(ecm, self.Pose(x, y, z, 0, 0, yaw))
                 self.jump = None
+            if self.frame is not None:
+                return self._freeze(ecm)
             if self.cmd is None:
                 return
             u, rates, wrist, grip = self.controller.step(STEP, self.cmd, self.pos, self.R, self.vel, self.omega, self.arm, self.wrist)
@@ -151,6 +153,23 @@ class GazeboSim:
                     self.diver_models[i].set_world_pose_cmd(ecm, self.Pose(x, y, -depth, 0, 0, 0))
         except Exception as e:              # an exception inside a Gazebo callback would be lost
             self.fault = self.fault or f"{type(e).__name__}: {e}"
+
+    def _freeze(self, ecm):
+        """Holds everything at the recorded moment, at every step, whatever the physics wants."""
+        f, R = self.frame, np.array(self.frame["R"], float)
+        rpy = math.atan2(R[2, 1], R[2, 2]), -math.asin(max(-1.0, min(1.0, R[2, 0]))), math.atan2(R[1, 0], R[0, 0])
+        self.rov.set_world_pose_cmd(ecm, self.Pose(*map(float, f["pos"]), *rpy))
+        at = {k: math.radians(q - q0) for k, q, q0 in zip(JOINTS, f["arm"], ARM_FOLDED)}
+        at |= {"wrist": math.radians(f["wrist"]), "grip_l": JAW_OPEN - f["jaw"], "grip_r": JAW_OPEN - f["jaw"]}
+        for k, j in self.joints.items():
+            j.reset_position(ecm, [at[k]])
+            j.reset_velocity(ecm, [0.0])
+        for k, j in self.turns.items():
+            j.reset_position(ecm, [math.radians(90.0 * f["valves"][k] - self.start[k])])
+            j.reset_velocity(ecm, [0.0])
+        for i, d in enumerate(self.case.get("divers") or []):
+            x, y, depth = diver_at(d, f["t"])[0]
+            self.diver_models[i].set_world_pose_cmd(ecm, self.Pose(x, y, -depth, 0, 0, 0))
 
     def _after(self, info, ecm):
         try:
@@ -221,6 +240,15 @@ class GazeboSim:
                 for w in c.wrench:
                     f += (w.body_1_wrench.force.x, w.body_1_wrench.force.y, w.body_1_wrench.force.z)
                 self.hit = max(self.hit, float(np.linalg.norm(f)), 1e-3)
+
+    def show(self, f):
+        """Put everything where it was at a recorded moment (recorder.py). For making pictures only. Two picture periods: the last picture is
+        then surely newer than the change. Written in block A6, NOT YET RUN in Gazebo."""
+        self.frame = f
+        self.server.run(True, round(0.4 / STEP), False)
+        off = float(np.linalg.norm(self.pos - np.array(f["pos"])))
+        if self.fault or off > 0.01 or max(abs(a - b) for a, b in zip(self.arm, f["arm"])) > 0.5:
+            raise SimFault(self.fault or f"the recorded pose was not reached ({off:.3f} m)")
 
     def place(self, pos, yaw):
         """Put the robot somewhere at once. Only for measurements (run R1), never in an episode."""

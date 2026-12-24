@@ -40,6 +40,17 @@ class Give(Exception):
         self.word, self.reason = word, reason
 
 
+def read_order(view):
+    """Steps of the order, or Give. Shared by the baseline and the VLA."""
+    p = parse(view["instruction"], view["site_map"])
+    if p.answer != "do":
+        raise Give(p.answer, p.reason)
+    why = within_limits(p.steps, view["site_map"], view["depth_limit_m"], view["tether_limit_m"])
+    if why:
+        raise Give("ask", why)
+    return p.steps
+
+
 class Truth:
     """The teacher's knowledge: everything, from the simulator."""
     def __init__(self, case, sim):
@@ -83,6 +94,45 @@ class Truth:
         return x, y, yaw - math.radians(90 * self.sim.valves()[name])
 
 
+class InReach(Truth):
+    """For the demonstrations: exact values, but only of things that camera or sonar could show from here. Before that, only the map.
+
+    So the VLA never sees the teacher act on something that is in none of its inputs.
+    """
+    REACH, MAP_ERROR = 2.4, 0.75                # sonar range (run R1, 2.5 m) and perception.MAP_ERROR
+
+    def __init__(self, case, sim, site_map):
+        super().__init__(case, sim)
+        self.map, self.found, self.plate = site_map, set(), None
+
+    def _near(self, xy):
+        return math.dist(xy, self.sim.pos[:2]) < self.REACH
+
+    def where(self, name):
+        from subvla_core.language import nearest_pipe
+        pipe, spot = nearest_pipe(self.map, name), self.map["parts"][name]["position"]
+        size = sum(math.dist(a, b) for a, b in segs(self.pipes[pipe]["points"]))
+        s = min(np.arange(0, size, 0.05), key=lambda q: math.dist(at(self.pipes[pipe]["points"], q), spot))
+        return pipe, float(s), 0.0
+
+    def valve(self, name):
+        if name not in self.valves:
+            return None
+        pipe, s = self.valves[name]
+        xy = at(self.pipes[pipe]["points"], s)
+        return (pipe, s) if self._near(xy) and math.dist(xy, self.map["parts"][name]["position"]) < self.MAP_ERROR else None
+
+    def leak(self, pipe):
+        if pipe in self.leaks and self._near(at(self.pipes[pipe]["points"], self.leaks[pipe][0])):
+            self.found.add(pipe)
+        return self.leaks[pipe][0] if pipe in self.found else None
+
+    def flange_at(self, pipe, s):
+        name = self.leaks[pipe][1]
+        spot = at(self.pipes[pipe]["points"], self.leaks[pipe][0])
+        return name if name in self.map["parts"] and math.dist(self.map["parts"][name]["position"], spot) < self.MAP_ERROR else None
+
+
 class Pilot:
     def __init__(self, know, pipes, steps=None, view=None):
         """steps: given to the teacher. The baseline gets the view (instruction, limits, map) and works the steps out itself."""
@@ -121,13 +171,7 @@ class Pilot:
     # ---- the mission
     def _mission(self):
         if self.steps is None:
-            p = parse(self.view["instruction"], self.view["site_map"])
-            if p.answer != "do":
-                raise Give(p.answer, p.reason)
-            why = within_limits(p.steps, self.view["site_map"], self.view["depth_limit_m"], self.view["tether_limit_m"])
-            if why:
-                raise Give("ask", why)
-            self.steps = p.steps
+            self.steps = read_order(self.view)
         for skill, target in self.steps:
             yield from {"follow_pipeline": self.follow, "find_leak": self.find_leak, "close_valve": self.close_valve}[skill](target)
 
@@ -262,10 +306,7 @@ class Pilot:
 
     def close_valve(self, name):
         self.arm_goal = ARM_FOLDED
-        if isinstance(self.know, Truth):
-            pipe, s = self.know.valve(name)
-        else:
-            pipe, s, _ = self.know.where(name)
+        pipe, s = self.know.where(name)[:2] if hasattr(self.know, "where") else self.know.valve(name)
         p = self.pipes[pipe]
         yaw = self.good_yaw(p, s)
         x, y, _ = on_pipe(p, s)
@@ -406,3 +447,6 @@ def teacher(case, sim):
 def baseline(view, use=("camera", "sonar")):
     return Pilot(Senses(view, use), view["site_map"]["pipelines"], view=view)
 
+
+def demo_teacher(case, sim, site_map):
+    return Pilot(InReach(case, sim, site_map), case["pipelines"], steps=tuple((s["skill"], s["target"]) for s in case["steps"]))
