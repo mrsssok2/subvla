@@ -25,6 +25,7 @@
 - Bubbles are drawn balls, not a flow. A leak pushes nothing.
 - The tether pulls at the robot and catches on pipes and posts, but does not catch on valves or divers.
 
-## Not built yet
-- The danger checker in the live ROS 2 nodes. It works in `episode.py`, which the exam uses.
+## Elsewhere
+- The danger checker is one class for the exam and the live nodes: `subvla_core/gate.py` (flag `danger_checker`). In the live nodes it is tested
+  offline only. Without a fresh tether shape it holds.
 - Spoken orders and the VLA are in `docs/vla.md` (A6).

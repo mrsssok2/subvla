@@ -117,7 +117,7 @@ def test_episode_uses_the_map_not_the_truth_for_the_checker():
     c = world("x", [FOLLOW])
     c["map"]["wrong"] = [{"name": "1", "error": "moved", "map_position": [3, 0.5]}]
     s = ToySim(c)
-    parts = Episode(s, c, teacher(c, s), limit_s=1).parts
+    parts = Episode(s, c, teacher(c, s), limit_s=1).gate.parts
     assert any(p[:2] == (3, 0.5) for p in parts) and not any(math.dist(p[:2], (-2, 0)) < 0.1 for p in parts)
 
 

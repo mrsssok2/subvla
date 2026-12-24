@@ -15,6 +15,7 @@ import os
 import numpy as np
 
 from subvla_core.flags import flag
+from subvla_core.gate import PlanGate
 from subvla_core.messages import Command, Diver, Event, RobotState, SafeCommand
 from subvla_core.pilot import Look, baseline
 from subvla_core.safety import Limits, SafetyLayer
@@ -97,13 +98,15 @@ def make_pilot(view):
 
 
 class PilotLogic:
-    """Starts a new pilot for every instruction. LIMIT: the danger checker works only in episode.py, not in the live nodes yet."""
+    """Starts a new pilot for every instruction. With the flag `danger_checker` its commands pass the same gate as in the exam (gate.py)."""
+    WATER_AGE = 1.0             # s: without the tether's shape and the current not older than this, the checker cannot judge: hold
     def __init__(self, make=make_pilot):
         self.make, self.pilot = make, None
         self.state, self.joints, self.divers, self.images = None, None, [], {}
+        self.gate, self.water, self.n, self.asked = None, None, 0, False
 
     def on_instruction(self, view):
-        self.pilot = self.make(view)
+        self.pilot, self.gate, self.asked = self.make(view), PlanGate(view), False
 
     def on_text(self, topic, text):
         if topic == "state":
@@ -113,6 +116,8 @@ class PilotLogic:
             self.joints = {**d, "arm": tuple(d["arm"]), "R": np.array(d["R"])}
         elif topic == "divers":
             self.divers = [Diver(tuple(p), tuple(v)) for p, v in json.loads(text)["divers"]]
+        elif topic == "water":
+            self.water = json.loads(text)
 
     def on_picture(self, name, image):
         self.images[name] = image
@@ -125,6 +130,15 @@ class PilotLogic:
         command = self.pilot.tick(Look(self.state, self.joints, self.divers, images))
         says = [{"word": w, **{k: v for k, v in more.items()}} for w, more in self.pilot.says]
         self.pilot.says.clear()
+        if self.gate.on and command is not None and not self.asked:
+            if self.water is None or self.state.t - self.water["t"] > self.WATER_AGE:
+                command = Command(command.t)
+            else:
+                command, ask = self.gate.step(command, self.pilot, self.state, self.divers, self.n, lambda: self.water["tether"], self.water["current"])
+                if ask:
+                    says.append({"word": "ask", "reason": "no_safe_plan"})
+        self.n += 2                             # the pilot runs at every second tick of 0.05 s
+        self.asked |= any(s["word"] in ("ask", "refuse") for s in says)
         return command, says
 
 
@@ -137,6 +151,12 @@ class SimLogic:
 
     def on_safe(self, text):
         self.safe, self.safe_t = from_json(text), self.sim.t
+
+    def water(self):
+        """The tether's shape and the current, for the danger checker. Both come from the simulator."""
+        nodes = np.asarray(self.sim.tether_nodes(), float)
+        nodes = nodes[np.unique(np.linspace(0, len(nodes) - 1, min(len(nodes), 60)).astype(int))]
+        return json.dumps({"t": self.sim.t, "tether": nodes.round(4).tolist(), "current": [float(v) for v in self.sim.current[:2]]})
 
     def tick(self, seconds=0.05):
         self.sim.tick(self.safe if self.sim.t - self.safe_t <= self.MAX_AGE else self.hold, seconds)

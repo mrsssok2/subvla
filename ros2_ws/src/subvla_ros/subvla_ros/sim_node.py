@@ -19,7 +19,7 @@ class SimNode(Base):
         else:
             from subvla_core.toy_sim import ToySim as Sim
         self.logic, self.n = SimLogic(Sim(case)), 0
-        self.texts = {k: self.out(k) for k in ("state", "divers", "joints")}
+        self.texts = {k: self.out(k) for k in ("state", "divers", "joints", "water")}
         self.pictures = {k: self.out(k, Image) for k in ("front", "hand", "sonar")}
         self.listen("safe_command", lambda m: self.logic.on_safe(m.data))
         view = robot_view(case)
@@ -32,6 +32,7 @@ class SimNode(Base):
             self.texts[k].publish(text(v))
         sim = self.logic.sim
         if self.n % 4 == 0:
+            self.texts["water"].publish(text(self.logic.water()))
             for k in ("front", "hand"):
                 self.pictures[k].publish(to_image(sim.image(k), sim.t))
             self.pictures["sonar"].publish(to_image(sim.echo(), sim.t))
