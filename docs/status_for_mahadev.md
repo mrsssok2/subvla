@@ -10,11 +10,9 @@
 - Unity: self-test passed (0.92 of 255 off, limit 3.0). Small batch of 16 demos passed, likeness with Gazebo 0.998.
 - Live price: a suitable RTX 4090 costs about ₹32-35 per hour plus ₹3-20 for traffic. Nothing rented, ₹0 spent.
 
-**Running:** the training demos (motion, then pictures) in Gazebo on this laptop.
+**Running:** the training demos (motion, then pictures) in Gazebo on this laptop. After that, by itself: Unity pictures for all of them (approved).
 
 **Left:** check the demos, paid speed test (you approved at most ₹45), training, development test of the VLA, freeze, exam.
 
 **Questions for you**
-1. Is the Vast key saved in `~/.config/vastai/vast_api_key`? (yes/no)
-2. May I make Unity pictures for all demos (about 1 hour of Unity, no rupees)? You approved only a small batch. (yes/no)
-3. Later, with the measured speed: OK for the full training, and up to how many rupees? (number)
+1. Later, with the measured speed: OK for the full training, and up to how many rupees? (number)

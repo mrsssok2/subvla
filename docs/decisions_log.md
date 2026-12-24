@@ -19,3 +19,5 @@ right after it. Report the measured speed and the projected cost of the full run
 
 **User, 2026-12-24:** ran `scripts/check_heldout_reach.py` on the held-out safety suite: OK. So the looser rule of the format checker did no harm, and the
 exam suite stays as it is. Claude did not open or run anything on `heldout/`.
+
+**User, 2026-12-24:** Unity pictures for all training demos: yes, under the lock, after the demo recording is finished, not at the same time.

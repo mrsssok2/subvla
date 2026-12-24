@@ -90,5 +90,6 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-24: **Night 1 passed** (Gazebo, Unity, real training code). R2 in Gazebo: teacher 30 of 30, baseline 26 of 30. Baseline and pilot faults:
   SV-INC-2026-12-24-18 to 26. Results and open weaknesses: `docs/results/2026-12-24_night1_and_baseline.md`.
 - User 2026-12-24: paid Vast speed test approved, **at most ₹45**, only after the demos are recorded and checked (`scripts/vast_speed_test.py`), box deleted right
-  after. The full training is NOT approved. Full Unity rendering of all demos: not approved yet (only the small batch).
+  after. The full training is NOT approved. The Vast key is saved and works.
+- User 2026-12-24: Unity pictures for ALL training demos approved: under the lock, after the demo recording is finished, never at the same time.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
