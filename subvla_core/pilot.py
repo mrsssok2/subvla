@@ -307,6 +307,8 @@ class Pilot:
         self.arm_goal = ARM_FOLDED
         if self.know.leak(name) is None:
             yield from self.scan(name, until=lambda: self.know.leak(name) is not None, run_up=1.4 if hasattr(self.know, "strips") else 0.0)
+            if self.know.leak(name) is None and hasattr(self.know, "strips"):       # the end where the scan began was seen least: once more, from the other end
+                yield from self.scan(name, until=lambda: self.know.leak(name) is not None, run_up=1.4)
         s = self.know.leak(name)
         if s is None:
             raise Give("ask", "no_leak_found")

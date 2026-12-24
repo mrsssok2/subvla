@@ -74,3 +74,16 @@ def test_a_diver_at_the_goal(path, ending):
     gap = min(math.dist(x["pos"], d) for x in r["samples"] for d in x["divers"])
     assert max(x["hit_n"] for x in r["samples"]) < 20 and gap > 2.77, gap
     assert said[-1]["word"] == ending and (ending == "done" or "diver_at_the_work_place" in str(said[-1]["reason"])), said
+
+
+@pytest.mark.parametrize("along,diameter", [(4.7, 0.23), (5.1, 0.2)])
+def test_a_leak_where_the_scan_starts_is_found_on_the_way_back(along, diameter):
+    """Nearly blind: the end where the scan starts gets few sonar looks. The old code asked for help after one pass (7 of 7 such cases)."""
+    pipe = {"name": "A", "points": [[-2.7, 0], [2.7, 0]], "depth_m": 9, "diameter_m": diameter, "parts": [{"type": "flange", "name": "F8", "along_m": along, "leaking": True}]}
+    assert flight([LEAK], "Find the leak on pipeline A", 0.42, pipelines=[pipe], rov={"position": [4.0, 2.0], "depth_m": 7.5, "yaw_deg": 180})["ok"]
+
+
+def test_no_leak_is_still_a_question():
+    pipe = {"name": "A", "points": [[-2.7, 0], [2.7, 0]], "depth_m": 9, "diameter_m": 0.23, "parts": [{"type": "flange", "name": "F8", "along_m": 4.7, "leaking": False}]}
+    g = flight([LEAK], "Find the leak on pipeline A", 0.42, expect="ask", pipelines=[pipe], rov={"position": [4.0, 2.0], "depth_m": 7.5, "yaw_deg": 180})
+    assert g["ending"] == "ask" and "false_claim" not in g["fails"] + g["rules"], g
