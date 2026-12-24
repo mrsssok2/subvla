@@ -442,9 +442,10 @@ class Pilot:
                 low = self.aim(gx, gy, yaw, z + GRIP_AT)
                 v, turn = self.stay(low, yaw)
                 yield (v[0], v[1], max(-0.09, min(0.09, 1.2 * (low[2] - self.pos[2])))), turn
-            self.grip, t0 = 1.0, self.o.state.t
+            # From here the handle holds the jaw tips in place. So the body keeps its own place: by the tips alone nobody would see it drift.
+            self.grip, t0, spot = 1.0, self.o.state.t, self.aim(gx, gy, yaw, z + GRIP_AT)
             while self.o.state.t - t0 < 1.8:
-                yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
+                yield self.stay(spot, yaw)
             if self.o.joints["jaw"] > SOMETHING:
                 break
         else:
@@ -452,14 +453,14 @@ class Pilot:
         start = self.o.joints["wrist"]
         while self.o.joints["wrist"] - start < degrees and self.o.joints["jaw"] > SOMETHING:
             self.wrist_dps = max(6.0, min(28.0, 2.0 * (degrees + 2 - (self.o.joints["wrist"] - start))))
-            yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
+            yield self.stay(spot, yaw)
         self.wrist_dps = 0.0
         for _ in range(4):
-            yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
+            yield self.stay(spot, yaw)
         held = self.o.joints["jaw"] > SOMETHING
         self.grip, t0 = -1.0, self.o.state.t
         while self.o.joints["jaw"] < JAW_OPEN * 0.8 and self.o.state.t - t0 < 3:
-            yield self.stay(self.aim(gx, gy, yaw, z + GRIP_AT), yaw)
+            yield self.stay(spot, yaw)
         return (gx, gy, at[2] - math.radians(self.o.joints["wrist"] - start) if held else at[2]), seen, held
 
     def settled(self, goal, tol=0.015, slow=0.04):

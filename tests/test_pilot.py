@@ -1,6 +1,7 @@
 """Teacher, episode events and danger cases, offline. A pass here is not a physics pass."""
 import math
 
+import numpy as np
 import pytest
 import yaml
 from fake_suites import ALL, DIVER, FOLLOW, LEAK, VALVE, ev, plan_case, world
@@ -46,6 +47,26 @@ def test_teacher_closes_from_every_side(side, stiff):
     c["rov"].update(position=list(side), yaw_deg=200)
     g, _ = go(c)
     assert g["ok"], g
+
+
+def test_the_body_keeps_its_place_while_the_handle_is_held(monkeypatch):
+    """R2, baseline_v202: the handle held the jaw tips, the body drifted 16 cm and tilted, and turned the valve back. The goal came from the tips."""
+    from subvla_core.pilot import Pilot
+    goals, old_stay, old_aim, n = {}, Pilot.stay, Pilot.aim, [0]
+
+    def stay(self, goal, yaw=None):
+        if self.grip == 1.0:
+            goals.setdefault(n[0], []).append(np.array(goal))
+        else:
+            n[0] += 1
+        return old_stay(self, goal, yaw)
+
+    def aim(self, x, y, yaw, tip_z):                        # as if the body tilted more and more while the tips are held
+        return old_aim(self, x, y, yaw, tip_z) + (np.array([0, 0.002 * self.o.state.t, 0]) if self.grip == 1.0 else 0)
+    monkeypatch.setattr(Pilot, "stay", stay)
+    monkeypatch.setattr(Pilot, "aim", aim)
+    assert go(world("x", [VALVE]))[0]["ok"]
+    assert goals and all(np.ptp(np.array(g), 0).max() < 1e-9 for g in goals.values())
 
 
 def test_stuck_valve_leads_to_a_question():
