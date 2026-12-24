@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -53,6 +54,19 @@ def vast(*args, raw=True, check=True):
         if check:
             raise Stop(f"vastai {args[0]} {args[1]}: no JSON") from None
         return None
+
+
+def network_ok(ports=(25502, 40118, 64926)):
+    """Can this laptop reach high port numbers at all? Vast's boxes use them; university and company networks often block them (SV-INC-2026-12-24-32).
+    portquiz.net is a public server that answers on every port. Nothing is sent."""
+    good = 0
+    for port in ports:
+        try:
+            socket.create_connection(("portquiz.net", port), 8).close()
+            good += 1
+        except OSError:
+            pass
+    return good >= 2
 
 
 def price(offer, gb):
@@ -230,6 +244,8 @@ def run(a):
         raise Stop(f"{paid(a.out):.0f} rupees are spent already, the OK covers {HARD_MAX} for all attempts together")
     if ours(vast("show", "instances")):
         raise Stop("a box of ours exists already: first `clean`")
+    if "FAKE_DIR" not in os.environ and not network_ok():
+        raise Stop("this network blocks high port numbers: no box could be reached, nothing is rented")
     p = plan(vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph"), gb, a.inr_per_usd, a.max_inr)
     print(f"live price ₹{p['inr_h']}/h plus about ₹{p['once_inr']} traffic; at most {p['minutes']:.0f} minutes, at most ₹{a.max_inr}", flush=True)
     t0, ident, info = time.time(), None, {**p, "result": "NOT COMPLETE", "max_inr": a.max_inr}

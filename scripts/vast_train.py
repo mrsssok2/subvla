@@ -176,6 +176,8 @@ def run(a):
         raise V.Stop("less than 20 GB free on C:")
     if V.ours(V.vast("show", "instances")):
         raise V.Stop("a box of ours exists already: first `vast_speed_test.py clean`")
+    if not a.pretend and not V.network_ok():
+        raise V.Stop("this network blocks high port numbers: no box could be reached, nothing is rented")
     left_inr = a.max_total_inr - money(a.spent)
     before = json.loads((out / "summary.json").read_text()).get("steps") if a.resume and (out / "summary.json").exists() else None
     if a.resume and not before:

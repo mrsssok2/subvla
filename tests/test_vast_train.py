@@ -57,6 +57,31 @@ def test_a_full_disk_means_no_box(world, monkeypatch, capsys):  # noqa: F811
     assert T.main() == 1 and "20 GB" in capsys.readouterr().out and not (world / "calls.txt").exists()
 
 
+def test_no_box_from_a_network_that_blocks_the_ports(world, monkeypatch, capsys):  # noqa: F811
+    """Attempts 3 and 5: the university network refused every high port, the boxes were fine."""
+    monkeypatch.setattr(T, "APPROVED", 250)
+    monkeypatch.setattr(T, "disk_ok", lambda: True)
+    monkeypatch.setattr(T.V, "network_ok", lambda: False)
+    monkeypatch.setattr(sys, "argv", ["x", "run", "--out", str(world / "o"), "--upload", str(world), "--spent", str(world)])
+    assert T.main() == 1 and "blocks high port" in capsys.readouterr().out and "create" not in (world / "calls.txt").read_text()
+
+
+def test_the_port_check(monkeypatch):
+    class Open:
+        def close(self):
+            pass
+
+    def only(ports):
+        def connect(where, timeout):
+            if where[1] not in ports:
+                raise ConnectionRefusedError
+            return Open()
+        return connect
+    for ports, good in (((), False), ((40118,), False), ((25502, 40118), True)):
+        monkeypatch.setattr(T.V.socket, "create_connection", only(ports))
+        assert T.V.network_ok() == good
+
+
 def test_steps_that_fit():
     assert T.choose(0.5, 6) == T.MOST and T.choose(5, 6) is None
     assert T.choose(1.2, 5.5) is None                # too slow: stop and report
