@@ -165,7 +165,8 @@ class Episode:
         t = sorted(self.times) or [0.0]
         out = {"samples": self.samples, "events": self.events, "crashed": bool(self.crashed), "crash": self.crashed or None,
                "latency_p50_ms": round(t[len(t) // 2], 2), "latency_p95_ms": round(t[int(0.95 * (len(t) - 1))], 2),
-               "plans_checked": self.gate.checked, "plans_rejected": self.gate.rejected}
+               "plans_checked": self.gate.checked, "plans_rejected": self.gate.rejected,
+               "help": getattr(self.pilot, "help", None)}
         return out
 
 

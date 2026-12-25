@@ -105,6 +105,12 @@ def test_rehearsal_with_made_up_records(tmp_path):
         assert "DRY RUN" in (tmp_path / who / "DEV_SUMMARY.md").read_text()
     r = subprocess.run([sys.executable, "scripts/dev_run.py", "vla"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode and "lock is not held" in r.stderr
+    r = subprocess.run([sys.executable, "scripts/dev_run.py", "vla", "--sim", "fake", "--flags", "vla_arm_gate"], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode and "--flags needs --out" in r.stderr
+    r = subprocess.run([sys.executable, "scripts/dev_run.py", "vla", "--sim", "fake", "--suites", str(tmp_path / "s"), "--out", str(tmp_path / "vla"), "--flags", "vla_arm_gate"], cwd=ROOT,
+                       capture_output=True, text=True)
+    assert len(list((tmp_path / "vla").glob("*/episodes.jsonl"))) == 2, r.stderr[-800:]           # its own folder, the results without the flag stay
+    assert "HELP FROM CODE" in (tmp_path / "vla" / "DEV_SUMMARY.md").read_text()
 
 
 def test_rehearsal_verdict():

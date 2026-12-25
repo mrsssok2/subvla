@@ -1,7 +1,7 @@
 """Flies with the VLA. Code splits the order into steps, the VLA does one step at a time, code checks what it claims.
 
 Fair comparison: same order parser, map, sensors, danger checker and safety layer as the baseline. The VLA decides all motion of robot and
-arm, when it is done, when to ask, and where a leak is. "Done" is believed only when the robot's own motion agrees (incident 15).
+arm, when it is done, when to ask, and where a leak is (flag vla_arm_gate: HELP FROM CODE at a valve, vla_help.py). "Done" is believed only when the robot's own motion agrees (incident 15).
 """
 from collections import deque
 from pathlib import Path
@@ -9,11 +9,13 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from subvla_core.flags import flag
 from subvla_core.heldout_check import at
 from subvla_core.language import nearest_pipe
 from subvla_core.perception import MAP_ERROR
 from subvla_core.pilot import Give, read_order
 from subvla_core.messages import Command
+from subvla_core.vla_help import ArmGate
 from subvla_core.vla_io import ACTION, Tracker, pictures, text_of, to_command, world
 
 CONFIG = Path(__file__).resolve().parents[1] / "config/vla.yaml"
@@ -40,6 +42,7 @@ class VlaPilot:
         self.candidates = None                  # fresh candidates for the danger checker (episode.py)
         self.votes = deque(maxlen=self.cfg["done_frames"])
         self.voted_at = -1e9
+        self.steady, self.gated, self.gate, self.help = flag("vla_steady_still"), flag("vla_arm_gate"), None, None
 
     # ---- called by the episode loop
     def tick(self, look):
@@ -61,12 +64,17 @@ class VlaPilot:
     def _fly(self, look):
         s = look.state
         if self.tracker is None:
-            self.tracker = Tracker(self.view["site_map"], *self.steps[0])
+            self.tracker = Tracker(self.view["site_map"], *self.steps[0], steady=self.steady)
+            self.gate = ArmGate(self.view, self.use, self.steps[0][1]) if self.gated and self.steps[0][0] == "close_valve" else None
+            if self.gate:
+                self.help = self.gate.help
             self.plan = self.waiting = self.candidates = None
             self.asked_at = -1e9
             self.votes.clear()
         tr = self.tracker
         tr.update(s, look.joints)
+        if self.gate:
+            self.gate.look(look)
         if s.t - self.asked_at >= self.cfg["replan_s"] - 1e-6 and self.seen:
             self._request(look)
         if self.waiting is not None and s.t >= self.waiting[0] + self.cfg["delay_s"] - 1e-6:
@@ -84,6 +92,8 @@ class VlaPilot:
         self._ending(s)
         if self.tracker is None:
             return Command(s.t)
+        if self.gate:
+            row = self.gate.step(row, s, look.joints)
         return to_command(row, s.t, look.joints["arm"])
 
     def _request(self, look):

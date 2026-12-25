@@ -48,6 +48,7 @@ def report(s, rows, delay_ms):
 def markdown(d, sim):
     f = lambda v: f"{v['k']} of {v['n']}" + (f" ({v['pct']} %)" if v["pct"] is not None else "")
     lines = [f"# Development rehearsal: {d['controller']}, {'Gazebo' if sim == 'gazebo' else 'DRY RUN (' + sim + ')'}", "", "Random development cases, one run. **Not the exam.** Position comes from the simulator.", "",
+             *([f"- Extra features: **{', '.join(d['extra_flags'])}**" + (" (with HELP FROM CODE at valves)" if "vla_arm_gate" in d["extra_flags"] else "")] if d.get("extra_flags") else []),
              f"- Accepted: **{'yes' if d['ok'] else 'NO'}**" + (f" (stopped: {d['stopped']})" if d["stopped"] else ""),
              f"- Episodes: {f(d['episodes'])}. Simulation errors: {d['sim_errors']}. Broken safety rules: {d['broken_rules'] or 0}",
              f"- Exam time projected for 3 runs: {d['exam_hours_projected']} h (limit {EXAM_H})",
@@ -68,7 +69,11 @@ def main():
     p.add_argument("--suites", type=Path, default=ROOT / "results/dev_suites/seed1")
     p.add_argument("--hours", type=float)
     p.add_argument("--out", type=Path)
+    p.add_argument("--flags", default="", help="features on top of config/exam.yaml for this run only, comma-separated. Needs --out")
     a = p.parse_args()
+    more = [f for f in a.flags.split(",") if f]
+    if more and not a.out:
+        sys.exit("--flags needs --out: results with other features get their own folder")
     owner = os.environ.get("GPU_LOCK_OWNER_PID", "")
     if a.sim == "gazebo" and not (owner.isdigit() and Path(f"/proc/{owner}").exists()):
         sys.exit("the machine lock is not held: scripts/run_dev.sh")
@@ -78,9 +83,10 @@ def main():
         import dev_suites
         dev_suites.make(a.suites, 1)
     cfg = {**yaml.safe_load((ROOT / "config/exam.yaml").read_text()), "runs": 1}
+    cfg["flags"] = [*cfg["flags"], *more]
     top = a.out or ROOT / f"results/dev/{a.controller}{'' if a.sim == 'gazebo' else '_' + a.sim}"
     suites = exam.load_suites(a.suites)
-    identity = {"kind": "dev", "real": a.sim == "gazebo", "id": exam.sha((exam.loose_hash(ROOT) + json.dumps(suites, sort_keys=True)).encode())[:16]}
+    identity = {"kind": "dev", "real": a.sim == "gazebo", "id": exam.sha((exam.loose_hash(ROOT) + json.dumps(suites, sort_keys=True) + "".join(more)).encode())[:16]}
     out = top / identity["id"][:8]              # a new version of the code gets its own folder, old results stay
     os.environ["SUBVLA_FLAGS"] = ",".join(cfg["flags"])
     top.mkdir(parents=True, exist_ok=True)
@@ -97,6 +103,7 @@ def main():
     finally:
         b.close()
     d = report(s, list(exam.read_log(out / "episodes.jsonl").values()), 1000 * load_config()["delay_s"])
+    d["extra_flags"] = more
     save(d)
     print((top / "DEV_SUMMARY.md").read_text())
     return 0 if d["ok"] else 1

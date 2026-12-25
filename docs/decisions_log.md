@@ -34,3 +34,9 @@ not restart. So the earlier limit "15 minutes without contact" is gone; the ₹2
 **User, 2026-12-24:** a VPN drop must never delete a box that is still training. Contact through Vast's API (port 443: status, logs) counts as contact. The 15-minute rule deletes only
 if the API cannot reach the box either, or the training itself stopped. Downloads pause and go on later. My reading of two cases the user did not name: if Vast's API itself does not
 answer (no internet here), nothing is decided until it does, because the box could not be deleted then anyway; and a box with FINISHED models waits for the VPN, up to the ₹250 cap.
+
+**User, 2026-12-25, NAMED EXCEPTION to the 25 % rule (`docs/plan.md`, section 6):** the development test gave exactly 25 % (6 of 24), so the plan says: freeze and take the exam
+without changes. The user decided to make one named change first: fix 1 (flag `vla_steady_still`) and fix 2 (flag `vla_arm_gate`, reported as **"help from code"**), tests first,
+each behind its own flag, off by default. The correction of the answer-time measurement is merged (it makes the measurement stricter). Before against after is measured on a FRESH
+development set (new seed), on which nothing is tuned. No approved threshold changes, `heldout/` stays closed, no Vast spending. The final report must name this exception.
+Fixed before the fresh set was made: seed **2**; missions, near-blind and safety cases; one run with the two flags off, one with both on, and the baseline. Trying out uses seed 1 only.

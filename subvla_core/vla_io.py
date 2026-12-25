@@ -12,7 +12,7 @@ from subvla_core import sonar
 from subvla_core.heldout_check import at, segs
 from subvla_core.language import nearest_pipe
 from subvla_core.messages import Command
-from subvla_core.rov import JAW_OPEN
+from subvla_core.rov import ARM_FOLDED, JAW_OPEN
 
 STATE = ["speed_forward", "speed_left", "speed_up",                     # m/s, body
          "goal_forward", "goal_left", "goal_up", "along_cos", "along_sin",      # next place from the map, and the pipe's direction there
@@ -28,6 +28,10 @@ SHAPES = {"front": (192, 256, 3), "hand": (192, 192, 3), "sonar": (200, 256, 3)}
 SONAR_M = 5.0                                   # the picture shows the first 5 m, twice as tall
 CARROT = 1.0                                    # the goal on a pipe stays this far ahead
 SOMETHING = 0.0035                              # as pilot.SOMETHING
+JAW_HOLDS = (SOMETHING, 0.02)                   # closed jaws this far apart (m, each): something is between them
+# Flag vla_steady_still, only at a valve and with the arm folded. Measured with the trained model: it flies on at 1 to 2.5 s, waits at 0, asks from 3 s.
+STEADY_MOVE, STEADY_SPEED = 0.15, 0.15          # m from where it stopped, or m/s: only that is "moving again"
+STEADY_SHOW, STEADY_WAIT = 2.0, 8.0             # s: shows at most this, but after this long without moving the true time, so that the model can ask
 TEXT = {"follow_pipeline": "follow pipeline {}", "find_leak": "find the leak on pipeline {}", "close_valve": "close valve {}"}
 
 
@@ -62,8 +66,10 @@ def pictures(images):
 
 class Tracker:
     """Follows one step (skill, target) from map and own motion only. One update per control tick."""
-    def __init__(self, site_map, skill, target):
+    def __init__(self, site_map, skill, target, steady=False):
+        """steady: flag vla_steady_still. Never for recording."""
         self.skill, self.target = skill, target
+        self.steady, self.stopped_at, self.steady_since = steady and skill == "close_valve", None, None
         name = nearest_pipe(site_map, target) if skill == "close_valve" else target
         self.pipe = next(p for p in site_map["pipelines"] if p["name"] == name)
         pts = [tuple(p) for p in self.pipe["points"]]
@@ -82,7 +88,9 @@ class Tracker:
         if math.hypot(*state.vel) > 0.05 or max(abs(a - b) for a, b in zip(joints["arm"], self.last or joints["arm"])) > 0.2:
             self.still_since = t
         self.last = joints["arm"]
-        if self.wrist is not None and SOMETHING < joints["jaw"] < 0.02:
+        if self.steady:
+            self._steady(t, pos, math.hypot(*state.vel), joints["arm"])
+        if self.wrist is not None and JAW_HOLDS[0] < joints["jaw"] < JAW_HOLDS[1]:
             self.turned = max(0.0, self.turned + joints["wrist"] - self.wrist)
         self.wrist = joints["wrist"]
         self.time = t - self.t0
@@ -92,6 +100,21 @@ class Tracker:
             if self.started and self._near(pos):
                 here = self._project(pos[:2], self.s, self.s + 1.5)
                 self.s = max(self.s, here)
+
+    def _steady(self, t, pos, speed, arm):
+        """Since when the robot has stayed in one place, however much it shakes there. None: it moves, or the arm is out."""
+        if max(abs(a - b) for a, b in zip(arm, ARM_FOLDED)) > 8 or speed > STEADY_SPEED:
+            self.stopped_at = self.steady_since = None
+        elif self.stopped_at is None or math.dist(pos, self.stopped_at) > STEADY_MOVE:
+            self.stopped_at, self.steady_since = pos, t
+
+    def still(self, t):
+        """Seconds without moving, as the model sees it."""
+        real = t - self.still_since
+        if self.steady_since is None:
+            return min(5.0, real)
+        steady = t - self.steady_since
+        return min(5.0, max(real, steady)) if steady > STEADY_WAIT else min(STEADY_SHOW, max(real, steady))
 
     def _near(self, pos):
         return abs(self.pipe["depth_m"] - pos[2]) < 1.8
@@ -134,7 +157,7 @@ class Tracker:
             near = body(d / max(gap, 1e-6), yaw) * max(0.0, 1 - gap / 6)
         out = np.array([*body(state.vel, yaw), *np.clip(to, -8, 8), math.cos(a), math.sin(a), *joints["arm"], joints["wrist"], joints["jaw"] / JAW_OPEN,
                         state.wrist_torque_nm, joints["R"][2, 0], joints["R"][2, 1], self.covered, self.turned / 90.0,
-                        min(5.0, state.t - self.still_since), *near], np.float32)
+                        self.still(state.t), *near], np.float32)
         if out.shape != (len(STATE),) or not np.isfinite(out).all():
             raise ValueError("state is not finite")
         return out

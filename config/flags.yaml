@@ -5,3 +5,5 @@ danger_checker: false         # A3 (Level 5): simulate each candidate plan and r
 vla: false                    # A6: the SmolVLA pilot may fly. Off: asking for it is an error, the scripted baseline flies
 spoken_input: false           # A6: spoken orders are read aloud (Piper) and understood from the audio (Whisper). Off: a spoken order is an error
 unity_images: false           # A7: part of the training demos uses camera pictures from Unity. Off: only Gazebo's pictures
+vla_steady_still: false       # Fix 1 (user 2026-12-25): at a valve, small movements no longer reset the VLA's input "seconds without moving". Off: as trained
+vla_arm_gate: false           # Fix 2 (user 2026-12-25), HELP FROM CODE: the VLA's arm stays folded until camera or sonar shows the valve in reach. Off: the VLA alone
