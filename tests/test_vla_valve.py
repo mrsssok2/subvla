@@ -47,6 +47,12 @@ def test_real_movement_resets_the_counter_also_with_the_fix():
     assert got[19] > 1.5 and got[29] == 0 and got[-1] < 0.6
 
 
+def test_creeping_forward_is_not_flying():
+    """Try-out on seed 1: every 15 cm of creeping set the counter to 0, and the model stopped again."""
+    got = stills(True, [0.3] * 5 + [0.0] * 20 + [0.08] * 60)
+    assert (got[-60:] == 2.0).all()
+
+
 def test_after_a_long_wait_the_model_may_still_ask():
     got = stills(True, [0.0] * 120)
     assert got[60] == 2.0 and got[-1] == 5.0                # the trained "valve is not there: ask" needs 3 s and more

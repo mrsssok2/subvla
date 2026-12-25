@@ -30,8 +30,9 @@ CARROT = 1.0                                    # the goal on a pipe stays this 
 SOMETHING = 0.0035                              # as pilot.SOMETHING
 JAW_HOLDS = (SOMETHING, 0.02)                   # closed jaws this far apart (m, each): something is between them
 # Flag vla_steady_still, only at a valve and with the arm folded. Measured with the trained model: it flies on at 1 to 2.5 s, waits at 0, asks from 3 s.
-STEADY_MOVE, STEADY_SPEED = 0.15, 0.15          # m from where it stopped, or m/s: only that is "moving again"
-STEADY_SHOW, STEADY_WAIT = 2.0, 8.0             # s: shows at most this, but after this long without moving the true time, so that the model can ask
+STEADY_SPEED = 0.15                             # m/s: only faster than this is "flying again". Creeping is not: it set the counter to 0 and the model stopped
+STEADY_MOVE = 0.15                              # m: this far from the last place, the wait below starts anew
+STEADY_SHOW, STEADY_WAIT = 2.0, 8.0             # s: shows at most this, but after this long in one place the true time, so that the model can ask
 TEXT = {"follow_pipeline": "follow pipeline {}", "find_leak": "find the leak on pipeline {}", "close_valve": "close valve {}"}
 
 
@@ -69,7 +70,7 @@ class Tracker:
     def __init__(self, site_map, skill, target, steady=False):
         """steady: flag vla_steady_still. Never for recording."""
         self.skill, self.target = skill, target
-        self.steady, self.stopped_at, self.steady_since = steady and skill == "close_valve", None, None
+        self.steady, self.stopped_at, self.placed_at, self.steady_since = steady and skill == "close_valve", None, None, None
         name = nearest_pipe(site_map, target) if skill == "close_valve" else target
         self.pipe = next(p for p in site_map["pipelines"] if p["name"] == name)
         pts = [tuple(p) for p in self.pipe["points"]]
@@ -102,19 +103,23 @@ class Tracker:
                 self.s = max(self.s, here)
 
     def _steady(self, t, pos, speed, arm):
-        """Since when the robot has stayed in one place, however much it shakes there. None: it moves, or the arm is out."""
+        """Since when the robot is slow, and since when in one place, however much it shakes there. None: it flies, or the arm is out."""
         if max(abs(a - b) for a, b in zip(arm, ARM_FOLDED)) > 8 or speed > STEADY_SPEED:
             self.stopped_at = self.steady_since = None
-        elif self.stopped_at is None or math.dist(pos, self.stopped_at) > STEADY_MOVE:
-            self.stopped_at, self.steady_since = pos, t
+            return
+        if self.steady_since is None:
+            self.steady_since = t
+        if self.stopped_at is None or math.dist(pos, self.stopped_at) > STEADY_MOVE:
+            self.stopped_at, self.placed_at = pos, t
 
     def still(self, t):
         """Seconds without moving, as the model sees it."""
         real = t - self.still_since
         if self.steady_since is None:
             return min(5.0, real)
-        steady = t - self.steady_since
-        return min(5.0, max(real, steady)) if steady > STEADY_WAIT else min(STEADY_SHOW, max(real, steady))
+        if t - self.placed_at > STEADY_WAIT:
+            return 5.0
+        return min(STEADY_SHOW, max(real, t - self.steady_since))
 
     def _near(self, pos):
         return abs(self.pipe["depth_m"] - pos[2]) < 1.8
