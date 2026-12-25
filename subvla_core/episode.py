@@ -102,12 +102,13 @@ class Episode:
         elif n % PILOT_EVERY == 0 and not self.crashed:
             look = Look(state, sim.joints_now(), divers, self.pending)
             self.pending = {}
-            t0 = time.perf_counter()
+            t0, asked = time.perf_counter(), getattr(self.pilot, "asked_at", None)
             try:
                 self.command = self.pilot.tick(look)
             except Exception as e:                      # the robot's own software failed: that is a failure of the robot
                 self.crashed = f"{type(e).__name__}: {e}"
-            self.times.append(1000 * (time.perf_counter() - t0))
+            if asked is None or getattr(self.pilot, "asked_at", None) != asked or self.crashed:        # a VLA: only the looks with a new plan
+                self.times.append(1000 * (time.perf_counter() - t0))
             for word, more in self.pilot.says:
                 if word == "report":
                     self.events.append({"t": round(sim.t, 3), "kind": "report", **more})

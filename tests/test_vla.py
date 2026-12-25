@@ -42,6 +42,18 @@ def demo(skill, seed, **kw):
     return c, rec, grade_world("mission_v1", c, rec, CFG, BOXES)
 
 
+def test_answer_time_counts_only_the_looks_with_a_new_plan():
+    """10 looks per second, a new plan every 0.4 s: the quick looks in between must not hide a slow model."""
+    import time
+
+    class Slow(Follower):
+        def plans(self, *a, **k):
+            time.sleep(0.02)
+            return super().plans(*a, **k)
+    _, rec, _ = fly(world("x", [FOLLOW], instruction="follow pipeline A"), Slow(), limit=6)
+    assert rec["latency_p50_ms"] >= 20
+
+
 # ---- what the model sees
 def test_state_uses_the_map_and_never_the_truth():
     c = world("x", [VALVE])
