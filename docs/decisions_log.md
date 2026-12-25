@@ -40,3 +40,10 @@ without changes. The user decided to make one named change first: fix 1 (flag `v
 each behind its own flag, off by default. The correction of the answer-time measurement is merged (it makes the measurement stricter). Before against after is measured on a FRESH
 development set (new seed), on which nothing is tuned. No approved threshold changes, `heldout/` stays closed, no Vast spending. The final report must name this exception.
 Fixed before the fresh set was made: seed **2**; missions, near-blind and safety cases; one run with the two flags off, one with both on, and the baseline. Trying out uses seed 1 only.
+
+**2026-12-25, trying out fixes 1 and 2 (own choice, old cases only, seed 1):** two rounds (4 and 7 valve cases, camera + sonar). After round 1, one change: creeping no longer resets the
+counter. After round 2 nothing was changed any more, although no valve was turned: the model stops about 1.0 m before the valve (it must be 0.6 m), and code that flies the rest would be
+fix 3, which the user did not approve. This version goes to the fresh set (seed 2).
+
+**2026-12-25, disk (user's OK: own scratch files and old intermediate checkpoints only):** deleted the Unity job files on C: (603 files, 83 MB), the packed upload copies and scratch test folders
+in WSL (about 0.26 GB). Kept: final models, the last 3 checkpoints per model (no older ones exist), all demos, all Docker images. WSL does not give its space back to C: by itself.
