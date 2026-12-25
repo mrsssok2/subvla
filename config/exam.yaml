@@ -10,7 +10,7 @@ problem_known:                  # explained in docs/exam/README.md. Approved by 
   sonar_range_source: docs/results/2026-12-24_r1_gazebo.md      # the freeze refuses without this file
   grace_s: {start: 3.0, map_conflict: 5.0, sensor: 1.5, torque: 1.0}
 flags: [danger_checker, vla, spoken_input]     # features switched on for the exam. Completed before the freeze
-models:                         # files that are hashed in the freeze. Paths are filled in after training
-  camera_sonar: null
-  camera_only: null
+models:                         # files that are hashed in the freeze. Trained 2026-12-24, 9,500 steps each
+  camera_sonar: models/vla/camera_sonar_009500/pretrained_model
+  camera_only: models/vla/camera_only_009500/pretrained_model
   tokenizer: models/smolvlm2_meta       # word list and picture settings of SmolVLM2 (no weights), from Hugging Face
