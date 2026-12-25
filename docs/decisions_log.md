@@ -46,4 +46,4 @@ counter. After round 2 nothing was changed any more, although no valve was turne
 fix 3, which the user did not approve. This version goes to the fresh set (seed 4251).
 
 **2026-12-25, disk (user's OK: own scratch files and old intermediate checkpoints only):** deleted the Unity job files on C: (603 files, 83 MB), the packed upload copies and scratch test folders
-in WSL (about 0.26 GB). Kept: final models, the last 3 checkpoints per model (no older ones exist), all demos, all Docker images. WSL does not give its space back to C: by itself.
+in WSL (0.16 GB on disk, about 0.1 GB in the memory folder /tmp). Kept: final models, the last 3 checkpoints per model (no older ones exist), all demos, all Docker images. WSL does not give its space back to C: by itself.
