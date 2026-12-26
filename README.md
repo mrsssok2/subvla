@@ -8,6 +8,47 @@ An underwater robot (ROV with a small arm) that follows typed or spoken instruct
 
 Built with ROS 2 Jazzy, Gazebo Harmonic, Unity (training pictures) and SmolVLA.
 
+## How it works
+
+```mermaid
+flowchart TD
+    HEAT["Heat guard for the laptop<br/>pauses long runs between cases"]
+    CASE["Test case<br/>instruction, site map, STOP signals"]
+    SIM["Gazebo simulator<br/>robot, arm, tether, current, divers"]
+    SENS["Sensors<br/>camera, sonar, position from the simulator"]
+
+    subgraph CTRL["One controller per run"]
+        VLA["VLA model (SmolVLA)<br/>pictures + instruction to several plans"]
+        BASE["Scripted baseline<br/>ordinary code, no learning"]
+    end
+
+    DANGER["Danger checker<br/>predicts plans, rejects unsafe ones"]
+    SAFE["Safety layer (plain code)<br/>STOP, depth, tether, torque, divers"]
+    REC["Flight record"]
+    GRADE["Grading<br/>task done? any rule broken?"]
+    REPORT["Report<br/>VLA next to baseline"]
+
+    HEAT -.-> CASE
+    CASE --> SIM
+    CASE -->|instruction, map| CTRL
+    CASE -->|STOP| SAFE
+    SIM --> SENS
+    SENS --> CTRL
+    SENS --> SAFE
+    VLA --> DANGER
+    BASE --> DANGER
+    DANGER --> SAFE
+    SAFE -->|safe command| SIM
+    SIM --> REC
+    REC --> GRADE
+    GRADE --> REPORT
+```
+
+- **Same conditions for both:** the VLA and the baseline get the same instruction, map and sensors, and pass through the same danger checker and safety layer.
+- **The safety layer has the last word:** every command goes through it, and it does not depend on the VLA or the danger checker.
+- **The heat guard protects the laptop, not the robot:** it is only used for the long development comparison (`tools/heat_guard/`).
+- **Not in the picture:** the VLA was trained beforehand on recorded demonstrations, with pictures from Unity. The danger checker also has its own test cases without a controller.
+
 ## Status: work in progress, paused (2026-12-26)
 - The VLA is trained and flies in Gazebo, but it is **not ready**: in development tests it has not turned a single valve. A scripted baseline does clearly better.
 - Two fixes for the valves exist, off by default. Their before/after test is unfinished (134 of 318 cases).
