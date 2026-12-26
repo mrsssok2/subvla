@@ -53,3 +53,7 @@ without mains power, log every 15 s (`tools/heat_guard/`). It is outside `script
 
 **User, 2026-12-26:** work paused, the repository becomes public under MIT. The user pushes. `package.xml` in `ros2_ws/` still says "Proprietary": it can only be corrected after the
 comparison (it belongs to the hashed code); until then the README states that MIT covers it.
+
+**User, 2026-12-26:** the fresh comparison goes on (134 of 318 cases saved): trial of 10 cases, then the rest; start at 90 % battery; the processor's turbo is off during the run and on again afterwards.
+After another sudden shutdown nothing is restarted without the user. Measured before the start: "maximum processor state 99 %" alone did not stop turbo (167 % of base speed); with Windows' boost
+mode off as well it is 80 %, and the heat sensor read 54 instead of 91 °C after the same short load. If a shutdown leaves turbo off: `.venv/bin/python tools/heat_guard/guarded.py --restore-turbo`.
