@@ -90,9 +90,14 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-24: **Night 1 passed** (Gazebo, Unity, real training code). R2 in Gazebo: teacher 30 of 30, baseline 26 of 30. Baseline and pilot faults:
   SV-INC-2026-12-24-18 to 26. Results and open weaknesses: `docs/results/2026-12-24_night1_and_baseline.md`.
 - User 2026-12-24: paid Vast speed test approved, **at most ₹45**, only after the demos are recorded and checked (`scripts/vast_speed_test.py`), box deleted right
-  after. Four attempts, no speed measured, $0.365 (about ₹31): SV-INC-2026-12-24-28 to 31. The Vast key is saved and works.
+  after. Four attempts, no speed measured, $0.365 (about ₹31): SV-INC-2026-12-24-28 to 31. The Vast key was deleted by the user on 2026-12-25.
 - User 2026-12-24, **full training approved: hard cap ₹250 for everything spent on Vast**, Unity pictures in half the demos, a replacement box under the same cap,
   a VPN drop never deletes a training box (contact through Vast's API counts; 15 minutes without any sign of life or a stopped training do), no box in China, box deleted at the end and after any failure (`scripts/vast_train.py`). Last 3 checkpoints per model plus the final ones on the laptop, stop if C: is
   under 20 GB free.
 - User 2026-12-24: Unity pictures for ALL training demos approved: under the lock, after the demo recording is finished, never at the same time.
 - The user's Claude Max plan ends 2026-12-26: the CPU-only blocks A0-A8 come first.
+- User 2026-12-25: named exception to the 25 % rule: flags `vla_steady_still` and `vla_arm_gate` ("help from code"), both off, before against after on the fresh seed 4251.
+- 2026-12-26: **PAUSED** after three sudden laptop shutdowns during runs. The user stopped at 131 of 318 cases of the fresh comparison (seed 4251); the saved files show
+  134 (part "before" complete, "after" 0 of 134, "baseline" 0 of 50): `docs/results/2026-12-26_fresh_comparison_paused.md`. Do not start or resume a run until the user says so.
+  Until the comparison is finished, change NOTHING in `subvla_core/`, `scripts/`, `config/`, `ros2_ws/`, `third_party/`: the 134 saved cases belong to exactly this code.
+- 2026-12-26: the repository goes public (https://github.com/mrsssok2/subvla, MIT). The user pushes. Never commit keys, private details, weights or recordings.

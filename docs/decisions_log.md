@@ -47,3 +47,9 @@ fix 3, which the user did not approve. This version goes to the fresh set (seed 
 
 **2026-12-25, disk (user's OK: own scratch files and old intermediate checkpoints only):** deleted the Unity job files on C: (603 files, 83 MB), the packed upload copies and scratch test folders
 in WSL (0.16 GB on disk, about 0.1 GB in the memory folder /tmp). Kept: final models, the last 3 checkpoints per model (no older ones exist), all demos, all Docker images. WSL does not give its space back to C: by itself.
+
+**User, 2026-12-25:** heat guard for long runs: pause between cases over 85 °C (GPU, later also Windows' heat sensor), go on under 70 °C. Own additions: GPU back to 65 °C, stop at once at 90 °C, pause
+without mains power, log every 15 s (`tools/heat_guard/`). It is outside `scripts/`, because a change there would make the saved cases unusable.
+
+**User, 2026-12-26:** work paused, the repository becomes public under MIT. The user pushes. `package.xml` in `ros2_ws/` still says "Proprietary": it can only be corrected after the
+comparison (it belongs to the hashed code); until then the README states that MIT covers it.

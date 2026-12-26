@@ -1,18 +1,13 @@
-# Status for you (2026-12-24, 14:00 UTC, still working)
-**Done**
-- A8 and night 1 are finished: everything works together, from Gazebo over the Unity pictures to the real training code (dry run on the CPU).
-- Nine faults found in Gazebo and in test cases, fixed with tests and logged (SV-INC-2026-12-24-18 to 26). The danger checker now also works in the live
-  ROS 2 nodes (tested offline only).
-- The script for the paid speed test is ready. It deletes the box after every outcome, and the box also deletes itself (tested with a made-up Vast).
+# Status for you (2026-12-26): PAUSED after three sudden shutdowns
+**Done:** both models trained (₹218.8 of the ₹250 spent), development test of seed 1, root cause of the valve failures, two fixes behind flags (off), stricter answer-time measurement.
 
-**Run and measured** (development cases, not the exam; position from the simulator; details: `docs/results/2026-12-24_night1_and_baseline.md`)
-- Gazebo, 30 missions: teacher 30 of 30. Scripted baseline 26 of 30 (20 before the fixes, partly improved on the same missions), 0 broken rules, 1 false leak claim.
-- Unity: self-test passed (0.92 of 255 off, limit 3.0). Small batch of 16 demos passed, likeness with Gazebo 0.998.
-- Live price: a suitable RTX 4090 costs about ₹32-35 per hour plus ₹3-20 for traffic. Nothing rented, ₹0 spent.
+**Where it stopped:** fresh comparison (seed 4251), 134 of 318 cases saved (your count was 131; three more were saved before the shutdown). "Before" is complete, "after" and "baseline"
+have no finished case. So there is no before/after result yet. Numbers and how to go on: `docs/results/2026-12-26_fresh_comparison_paused.md`.
 
-**Running:** the training demos (motion, then pictures) in Gazebo on this laptop. After that, by itself: Unity pictures for all of them (approved).
+**Nothing is running.** Nothing in `heldout/` was opened by Claude, the exam is not frozen and not started.
 
-**Left:** check the demos, paid speed test (you approved at most ₹45), training, development test of the VLA, freeze, exam.
+**Still in the way of the exam:** no valve turned by the VLA so far; answers up to 1.8 s (limit 0.2 s); broken rules (hits over 20 N) in development cases; a laptop that shuts down.
 
 **Questions for you**
-1. Later, with the measured speed: OK for the full training, and up to how many rupees? (number)
+1. Were charger, battery and cooling checked, and may the comparison go on? (yes/no)
+2. After the comparison: should the two flags be used in the exam? (yes/no, decide with the numbers)
