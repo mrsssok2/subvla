@@ -42,5 +42,5 @@ tries gave the same. No broken rule is known in it, but it is NOT counted as pas
 - Flying time: 0.82 h, 0.67 h and 0.21 h. Projected exam: about 3.1 h for 3 runs with the baseline (ESTIMATE), under the 8 h limit.
 
 ## Cost
-**$0.877** (credit $1.2753 to $0.3981, read right after deleting; limit $1.25). About 2 hours rented. Box deleted.
+**$0.888** (credit $1.2753 to $0.3877, read a few minutes after deleting; limit $1.25). About 2 hours rented. Box deleted.
 The case without a grade kept the baseline from starting by itself; it was started by hand a minute later on the same box. Corrected in `tools/vast_compare/box_run.py`, with a test.

@@ -1,5 +1,5 @@
 # Status for you (2026-12-30): the comparison is finished, the two valve fixes do not help
-**Done:** before, after and baseline on one Vast box, 317 of 318 cases graded (one cannot be graded). Real cost $0.877, smoke test $0.424. Box deleted, nothing is running.
+**Done:** before, after and baseline on one Vast box, 317 of 318 cases graded (one cannot be graded). Real cost $0.888, smoke test $0.424. Box deleted, nothing is running.
 
 **Result:** valves turned: 0 of 20 before, 0 of 20 after, baseline 12 of 20. Missions done: 8, 7 and 16 of 24. No broken safety rule in any part. Details: `docs/results/2026-12-30_fresh_comparison_vast.md`.
 
