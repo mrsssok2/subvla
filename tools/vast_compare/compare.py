@@ -38,6 +38,7 @@ GB_IN, GB_OUT = 14.0, 0.2           # traffic: image, Gazebo, PyTorch, base mode
 UP, OUT, SEED1 = ROOT / "results/vast_compare/upload", ROOT / "results/vast_compare", ROOT / "results/dev_suites/seed1"
 MODELS = ("camera_sonar_009500", "camera_only_009500")
 IDLE_S = 1800
+BROKEN = (15249,)                   # machines whose own Docker does not work ("unknown flag: --runtime", 2026-12-29)
 NEEDS = "https://huggingface.co/lerobot/smolvla_base/resolve/main/config.json https://pypi.org/simple/lerobot/ http://packages.ros.org/ros2/ubuntu/dists/noble/InRelease"
 
 
@@ -91,7 +92,7 @@ def choose(offers, usd, most_h):
     """The cheapest allowed box: dollars per hour, traffic once, hours that the money pays for."""
     best = None
     for o in offers:
-        if str(o.get("geolocation")).split(",")[-1].strip() in V.BLOCKED:
+        if str(o.get("geolocation")).split(",")[-1].strip() in V.BLOCKED or o.get("machine_id") in BROKEN:
             continue
         hour = float(o.get("dph_total", o.get("dph")))
         once = GB_IN * float(o.get("inet_down_cost") or 0) + GB_OUT * float(o.get("inet_up_cost") or 0)
