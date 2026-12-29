@@ -49,9 +49,9 @@ flowchart TD
 - **The heat guard protects the laptop, not the robot:** it is only used for the long development comparison (`tools/heat_guard/`).
 - **Not in the picture:** the VLA was trained beforehand on recorded demonstrations, with pictures from Unity. The danger checker also has its own test cases without a controller.
 
-## Status: work in progress, paused (2026-12-26)
+## Status: work in progress (2026-12-30)
 - The VLA is trained and flies in Gazebo, but it is **not ready**: in development tests it has not turned a single valve. A scripted baseline does clearly better.
-- Two fixes for the valves exist, off by default. Their before/after test is unfinished (134 of 318 cases).
+- Two fixes for the valves were tested on fresh cases and did **not** help: 0 of 20 valves turned before and after, baseline 12 of 20. They stay off.
 - The held-out exam has **not** been run. All numbers so far are development numbers, one run each.
 
 | Development cases, seed 1, Gazebo | VLA (camera + sonar) | Scripted baseline |
@@ -60,7 +60,7 @@ flowchart TD
 | Near-blind cases completed when they should be | 10 of 16 | 14 of 16 |
 
 Known limits: the robot's position comes from the simulator, the sonar is approximate, nothing was tested in real water.
-Details: [VLA results](docs/results/2026-12-25_vla_dev.md), [paused comparison](docs/results/2026-12-26_fresh_comparison_paused.md), [plan](docs/plan.md).
+Details: [VLA results](docs/results/2026-12-25_vla_dev.md), [test of the two fixes](docs/results/2026-12-30_fresh_comparison_vast.md), [plan](docs/plan.md).
 
 ## Run the tests
 Offline tests: no Gazebo, GPU or trained model needed. On Linux with Python 3:

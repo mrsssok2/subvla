@@ -173,3 +173,16 @@ def test_when_the_box_is_deleted(monkeypatch, tmp_path, code, kept):
     box = compare.Box(type("A", (), {"key": Path("k.pub")}), 7, "root@x", "22")
     compare.finish(box, {"what": "compare", "began": 0, "usd_h": 0, "traffic_usd": 0, "job_exit": code}, True)
     assert gone == ([] if kept else [7])
+
+
+def test_a_case_that_cannot_be_graded_does_not_stop_the_other_parts(monkeypatch, tmp_path, data, server):
+    real, run_one = box_run.exam.all_jobs, box_run.BoxBackend.run
+    monkeypatch.setattr(box_run.exam, "all_jobs", lambda *a: [x for x in real(*a) if x[1]["id"].endswith("_01") and x[0]["suite"] != "safety_v1"])
+
+    def broken(self, job, case, limit_s):
+        if job["controller"] == "vla" and job["suite"] == "mission_v1":
+            raise box_run.GazeboFault("NoRecord")
+        return run_one(self, job, case, limit_s)
+    monkeypatch.setattr(box_run.BoxBackend, "run", broken)
+    assert run(monkeypatch, "compare", "--data", data, "--out", tmp_path / "out", "--sim", "toy", "--server", *server) == 1
+    assert {p.parent.parent.name for p in (tmp_path / "out").glob("*/*/episodes.jsonl")} == {"before", "after", "baseline"}

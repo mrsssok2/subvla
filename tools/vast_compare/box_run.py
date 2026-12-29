@@ -135,6 +135,7 @@ def smoke(a, heard, state):
 
 def compare(a, heard, state):
     import dev_run
+    complete = True
     os.environ["GPU_LOCK_OWNER_PID"] = str(os.getpid())                         # dev_run asks for the laptop's machine lock; this box runs nothing else
     dev_run.backend = lambda sim, raw: BoxBackend(raw, heard, a.sim, a.server)
     for name, who, flags in PARTS:
@@ -150,8 +151,10 @@ def compare(a, heard, state):
             return 3
         if s.get("stopped") or s["episodes"]["k"] < s["episodes"]["n"]:
             print("SUBVLA part", name, "is not complete:", s.get("stopped"), flush=True)
-            return 1
-    return 0
+            if s.get("stopped"):
+                return 1
+            complete = False                                                    # a case without a usable record must not keep the other parts from running
+    return 0 if complete else 1
 
 
 def main():
