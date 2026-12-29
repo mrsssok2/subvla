@@ -274,8 +274,8 @@ def upload(box, until):
 
 
 def begin(box, info):
-    """Upload, then the job. Leaves at least 35 minutes for the work."""
-    if not upload(box, info["ends"] - 2100):
+    """Upload, then the job. Leaves at least 20 minutes for the work (measured: installing takes 3 minutes)."""
+    if not upload(box, info["ends"] - 1200):
         raise V.Stop("the upload does not get through in time")
     text = base64.b64encode(job(info["what"]).encode()).decode()
     if box.do(f"echo {text} | base64 -d > /workspace/job.sh && (setsid nohup bash -c 'bash /workspace/job.sh 2>&1 | tee /workspace/job.out > /proc/1/fd/1' > /dev/null 2>&1 < /dev/null &) ; echo ok", 60) != "ok":

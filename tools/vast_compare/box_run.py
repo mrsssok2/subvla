@@ -108,6 +108,7 @@ def smoke(a, heard, state):
     scoring = {**cfg["problem_known"], "torque_max_nm": exam.Limits.load().wrist_torque_max_nm}
     boxes = exam.Checker().boxes
     try:
+        b.start_server()                                                        # loading the models (about 40 s) is not part of the pace
         for who in ("vla", "baseline"):
             jobs = exam.all_jobs(suites, who, cfg)
             for suite, arm, which in SMOKE[: 3 if who == "vla" else 1]:
