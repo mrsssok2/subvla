@@ -28,7 +28,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from scripts import vast_speed_test as V  # noqa: E402
 from scripts.vla_box import sha  # noqa: E402
 
-APPROVED_USD = 0.75                 # user, 2026-12-29: smoke test only, at most $0.75. The comparison needs a second yes. Dollars in total; None: nothing can be rented
+APPROVED_USD = 1.674                # user: smoke test (2026-12-29, done, $0.424) and the comparison, at most $1.25 (2026-12-30). Dollars in total; None: nothing can be rented
 V.LABEL = LABEL = "subvla-compare"
 IMAGE = "ros:jazzy-ros-base"
 DISK = 50
@@ -38,6 +38,8 @@ GB_IN, GB_OUT = 14.0, 0.2           # traffic: image, Gazebo, PyTorch, base mode
 UP, OUT, SEED1 = ROOT / "results/vast_compare/upload", ROOT / "results/vast_compare", ROOT / "results/dev_suites/seed1"
 MODELS = ("camera_sonar_009500", "camera_only_009500")
 IDLE_S = 1800
+SPARE_S = 600                       # no new case in the last 10 minutes that the money pays for: they are for copying home and deleting
+OUT_OF_MONEY = 3                    # box_run.py stopped cleanly between two cases
 BROKEN = (15249,)                   # machines whose own Docker does not work ("unknown flag: --runtime", 2026-12-29)
 NEEDS = "https://huggingface.co/lerobot/smolvla_base/resolve/main/config.json https://pypi.org/simple/lerobot/ http://packages.ros.org/ros2/ubuntu/dists/noble/InRelease"
 
@@ -49,12 +51,12 @@ def pack():
     from subvla_core.speech import Speech
     UP.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", "-o", str(UP / "code.tar"), "HEAD", "--", "subvla_core", "scripts", "config", "ros2_ws", "third_party", "tools", "tests"], check=True)
-    speech, heard = Speech(), {}
+    speech, heard = Speech(), json.loads((UP / "heard.json").read_text()) if (UP / "heard.json").exists() else {}      # understood once, then always the same
     try:
         for seed in ("seed1", "seed4251"):
             for f in sorted((ROOT / "results/dev_suites" / seed).glob("*.yaml")):
                 for c in yaml.safe_load(f.read_text())["cases"]:
-                    if c.get("input") == "spoken":
+                    if c.get("input") == "spoken" and c["instruction"] not in heard:
                         heard[c["instruction"]] = speech.hear(c["instruction"])
     finally:
         speech.close()
@@ -115,7 +117,8 @@ if [ -f /workspace/end ]; then echo $(( $(date +%s) + 1500 )) > /workspace/end; 
 else echo $(( $(date +%s) + {int(hours * 3600)} )) > /workspace/end; fi
 (
   while true; do sleep 20; n=$(date +%s); d=/workspace/job.exit
-    if [ $n -gt $(cat /workspace/end) ] || {{ [ -f $d ] && [ $(( n - $(stat -c %Y $d) )) -gt {IDLE_S} ]; }}; then [ -f $d ] || echo 124 > $d; echo "SUBVLA the box stops itself"; /opt/va/bin/vastai stop instance $CONTAINER_ID --api-key $CONTAINER_API_KEY 2>&1 | tail -1 | cut -c1-60; sleep 60; fi
+    if [ $n -gt $(cat /workspace/end) ] || {{ [ -f $d ] && [ $(( n - $(stat -c %Y $d) )) -gt {IDLE_S} ]; }}; then [ -f $d ] || echo 124 > $d; tries=$((${{tries:-0}} + 1)); how=stop; yes=; [ $tries -gt 8 ] && how=destroy && yes=-y      # still alive after 8 minutes of stopping: delete
+      echo "SUBVLA the box ends itself: $how"; /opt/va/bin/vastai $how instance $CONTAINER_ID $yes --api-key $CONTAINER_API_KEY 2>&1 | tail -1 | cut -c1-60; sleep 60; fi
   done ) &
 ssh-keygen -A >/dev/null; echo "SUBVLA login service starts"
 /usr/sbin/sshd -D -e -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password; sleep infinity
@@ -133,7 +136,7 @@ m = json.load(open("up/MANIFEST.json"))["files"]
 bad = [f for f, h in m.items() if hashlib.sha256(open("up/" + f, "rb").read()).hexdigest() != h]
 sys.exit(f"upload damaged: {{bad}}" if bad else 0)
 P
-[ $? = 0 ] && tar -xf up/code.tar -C subvla && tar -xf up/suites.tar -C up && bash subvla/tools/vast_compare/box_setup.sh && (cd subvla && python3 tools/vast_compare/box_run.py {what})
+[ $? = 0 ] && tar -xf up/code.tar -C subvla && tar -xf up/suites.tar -C up && bash subvla/tools/vast_compare/box_setup.sh && (cd subvla && python3 tools/vast_compare/box_run.py {what} --until $(( $(cat /workspace/end) - {SPARE_S} )))
 c=$?; kill $b; echo $c > job.exit; echo "SUBVLA JOB ENDED $c"
 """
 
@@ -220,9 +223,12 @@ def finish(box, info, all_here):
     except (V.Stop, subprocess.TimeoutExpired):
         pass
     note(box.ident, info["what"], (time.time() - info["began"]) / 3600 * info["usd_h"] + info["traffic_usd"])
-    if not all_here:
-        print("\n!!! NOT everything is home, the box is NOT deleted. Go on with: compare.py resume  (or delete it: compare.py clean) !!!")
+    if not all_here or (info["what"] == "compare" and info.get("job_exit") not in (0, OUT_OF_MONEY)):
+        print("cases home:", count(box.ident), "| job ended with", info.get("job_exit"))
+        print("\n!!! NOT everything is done or home, the box is NOT deleted. Go on with: compare.py resume  (or delete it: compare.py clean) !!!")
         return 1
+    if info.get("job_exit") == OUT_OF_MONEY:
+        print("THE MONEY LIMIT IS REACHED: stopped cleanly between two cases. The rest can be done later")
     gone = V.delete(box.ident)
     print("cases home:", count(box.ident), f"in {home(box.ident)}", "| box deleted:", gone, "| spent in total, worked out: $%.2f" % spent())
     if not gone:
@@ -273,9 +279,24 @@ def upload(box, until):
     return False
 
 
+def timer_works(box):
+    """Before anything else: the clock runs on the box, and the box's own key may change this box (the same kind of call as stopping it)."""
+    for _ in range(12):                         # the vastai program is installed there during the first minutes
+        said = box.do("e() { tr '\\0' '\\n' < /proc/1/environ | sed -n \"s/^$1=//p\"; }; [ -f /workspace/end ] && [ -x /opt/va/bin/vastai ] && "
+                      f"/opt/va/bin/vastai label instance $(e CONTAINER_ID) {LABEL} --api-key $(e CONTAINER_API_KEY) 2>&1 | tail -1 | cut -c1-80; echo; echo minutes $(( ($(cat /workspace/end)-$(date +%s))/60 ))", 60)
+        if said and re.search(r"label for \d+ set|success", said, re.I) and re.search(r"minutes \d+", said):
+            print("self-stop timer on the box: runs,", re.search(r"minutes (\d+)", said)[1], "minutes left; the box's own key works", flush=True)
+            return True
+        time.sleep(10)
+    print("timer check said:", re.sub(r"[0-9a-f]{20,}", "<masked>", said or "nothing"), flush=True)
+    return False
+
+
 def begin(box, info):
-    """Upload, then the job. Leaves at least 20 minutes for the work (measured: installing takes 3 minutes)."""
-    if not upload(box, info["ends"] - 1200):
+    """Timer check, upload, then the job. Leaves enough time for the work (measured: installing takes 3 minutes)."""
+    if not timer_works(box):
+        raise V.Stop("the self-stop timer of the box is not proven to work")
+    if not upload(box, info["ends"] - (1200 if info["what"] == "smoke" else 6000)):
         raise V.Stop("the upload does not get through in time")
     text = base64.b64encode(job(info["what"]).encode()).decode()
     if box.do(f"echo {text} | base64 -d > /workspace/job.sh && (setsid nohup bash -c 'bash /workspace/job.sh 2>&1 | tee /workspace/job.out > /proc/1/fd/1' > /dev/null 2>&1 < /dev/null &) ; echo ok", 60) != "ok":
@@ -288,6 +309,7 @@ def checks(a):
     if not V.network_ok():
         raise V.Stop("this network blocks high port numbers. Switch on Proton VPN and try again; nothing is rented")
     credit = float(V.vast("show", "user").get("credit") or 0)
+    print(f"real credit: ${credit:.3f}, limit for this rental: ${a.max_usd:.2f}", flush=True)
     if credit < a.max_usd:
         raise V.Stop(f"credit ${credit:.2f} is less than the limit of ${a.max_usd:.2f}")
     want = json.loads((UP / "MANIFEST.json").read_text())["files"] if (UP / "MANIFEST.json").exists() else None

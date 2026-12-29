@@ -61,3 +61,6 @@ mode off as well it is 80 %, and the heat sensor read 54 instead of 91 °C after
 **User, 2026-12-29:** the rest of SubVLA runs on Vast.ai, not on this laptop: the trial of 26 December ended in a 4th sudden shutdown, with the GPU at 51 °C and the heat sensor at 56 °C.
 All three parts of the fresh comparison (before, after, baseline) are run again on ONE rented box, so that only the two flags differ. Fixed before any result: only the Vast run counts; the
 laptop's cases (134 before, 2 after) are reported beside it as a cross-check, never mixed in. Approved for now: the smoke test only, at most $0.75, box deleted afterwards (`tools/vast_compare/`).
+
+**User, 2026-12-30:** the full comparison on one rented box, hard limit $1.25 (the real credit is $1.28, nothing was topped up). The box has its own self-stop timer, tested before the run starts.
+Results come home every minute. When the money is nearly used up: no new case, everything home, box deleted, the rest later on a new box.

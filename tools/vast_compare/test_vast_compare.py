@@ -126,3 +126,50 @@ def test_box_is_kept_until_everything_is_home(monkeypatch, tmp_path):
     box = compare.Box(type("A", (), {"key": Path("k.pub")}), 7, "root@x", "22")
     assert compare.finish(box, info, False) == 1 and not gone
     assert compare.finish(box, info, True) == 0 and gone == [7]
+
+
+def test_an_incomplete_comparison_keeps_the_box(monkeypatch, tmp_path):
+    gone = []
+    monkeypatch.setattr(compare, "OUT", tmp_path)
+    monkeypatch.setattr(compare.V, "vast", lambda *a, **k: "log")
+    monkeypatch.setattr(compare.V, "delete", lambda i: gone.append(i) or True)
+    box = compare.Box(type("A", (), {"key": Path("k.pub")}), 7, "root@x", "22")
+    assert compare.finish(box, {"what": "compare", "began": 0, "usd_h": 0, "traffic_usd": 0, "job_exit": 1}, True) == 1 and not gone
+
+
+@pytest.mark.parametrize("stop_works", [True, False])
+def test_the_box_ends_itself(tmp_path, stop_works):
+    """The clock of the start program, run for real with short times and a stand-in for vastai: stop first, delete if stopping does nothing."""
+    import base64
+    text = base64.b64decode(compare.start_command(0, "k").split()[1]).decode()
+    a, b = text.index("(\n  while true"), text.index(") &\n", text.index("(\n  while true"))
+    clock = text[a:b + 1].replace("/workspace", str(tmp_path)).replace("/opt/va/bin/vastai", str(tmp_path / "vastai")).replace("sleep 20", "sleep 0.05").replace("sleep 60", "sleep 0.05")
+    (tmp_path / "end").write_text("1")
+    (tmp_path / "vastai").write_text(f'#!/bin/bash\necho "$1" >> {tmp_path}/calls\n' + ("kill $PPID\n" if stop_works else '[ "$1" = destroy ] && touch ' + f"{tmp_path}/deleted\n"))
+    (tmp_path / "vastai").chmod(0o755)
+    try:
+        subprocess.run(["bash", "-c", clock], timeout=4, capture_output=True, env={"PATH": "/usr/bin:/bin", "CONTAINER_ID": "7", "CONTAINER_API_KEY": "x"})
+    except subprocess.TimeoutExpired:
+        pass
+    calls = (tmp_path / "calls").read_text().split()
+    assert calls[0] == "stop" and (stop_works or (calls[:9] == ["stop"] * 8 + ["destroy"] and (tmp_path / "deleted").exists()))
+
+
+def test_the_comparison_stops_cleanly_when_the_money_is_used_up(monkeypatch, tmp_path, data, server):
+    import time
+    real = box_run.exam.all_jobs
+    monkeypatch.setattr(box_run.exam, "all_jobs", lambda *a: [x for x in real(*a) if x[1]["id"].endswith("_01")])
+    assert run(monkeypatch, "compare", "--data", data, "--out", tmp_path / "out", "--sim", "toy", "--until", time.time() + 5, "--server", *server) == 3
+    n = sum(len(p.read_text().splitlines()) for p in (tmp_path / "out").glob("*/*/episodes.jsonl"))
+    assert 1 <= n < 12
+
+
+@pytest.mark.parametrize("code, kept", [(0, False), (3, False), (1, True), (None, True)])
+def test_when_the_box_is_deleted(monkeypatch, tmp_path, code, kept):
+    gone = []
+    monkeypatch.setattr(compare, "OUT", tmp_path)
+    monkeypatch.setattr(compare.V, "vast", lambda *a, **k: "log")
+    monkeypatch.setattr(compare.V, "delete", lambda i: gone.append(i) or True)
+    box = compare.Box(type("A", (), {"key": Path("k.pub")}), 7, "root@x", "22")
+    compare.finish(box, {"what": "compare", "began": 0, "usd_h": 0, "traffic_usd": 0, "job_exit": code}, True)
+    assert gone == ([] if kept else [7])

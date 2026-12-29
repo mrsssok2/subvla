@@ -138,10 +138,16 @@ def compare(a, heard, state):
     os.environ["GPU_LOCK_OWNER_PID"] = str(os.getpid())                         # dev_run asks for the laptop's machine lock; this box runs nothing else
     dev_run.backend = lambda sim, raw: BoxBackend(raw, heard, a.sim, a.server)
     for name, who, flags in PARTS:
+        left = (a.until - time.time()) / 3600 if a.until else 1000
+        if left <= 0:
+            return 3
         state(phase=name)
-        sys.argv = ["dev_run.py", who, "--suites", str(a.data / "seed4251"), "--out", str(a.out / name), "--sim", a.sim, *(["--flags", flags] if flags else [])]
+        sys.argv = ["dev_run.py", who, "--suites", str(a.data / "seed4251"), "--out", str(a.out / name), "--sim", a.sim, "--hours", str(left), *(["--flags", flags] if flags else [])]
         dev_run.main()                                                          # 1 = not good enough for the exam: that is a result, not an error
         s = json.loads((a.out / name / "dev_summary.json").read_text())
+        if s.get("stopped") == "time limit reached":                            # the money is nearly used up: stopped cleanly between two cases
+            print("SUBVLA stopped cleanly in part", name, flush=True)
+            return 3
         if s.get("stopped") or s["episodes"]["k"] < s["episodes"]["n"]:
             print("SUBVLA part", name, "is not complete:", s.get("stopped"), flush=True)
             return 1
@@ -155,6 +161,7 @@ def main():
     p.add_argument("--out", type=Path, default=Path("/workspace/out"))
     p.add_argument("--sim", choices=["gazebo", "toy"], default="gazebo")
     p.add_argument("--server", nargs="+")
+    p.add_argument("--until", type=float, help="no new case after this moment (seconds since 1970)")
     a = p.parse_args()
     exam.append = show
     known = {}
