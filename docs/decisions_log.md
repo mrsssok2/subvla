@@ -57,3 +57,7 @@ comparison (it belongs to the hashed code); until then the README states that MI
 **User, 2026-12-26:** the fresh comparison goes on (134 of 318 cases saved): trial of 10 cases, then the rest; start at 90 % battery; the processor's turbo is off during the run and on again afterwards.
 After another sudden shutdown nothing is restarted without the user. Measured before the start: "maximum processor state 99 %" alone did not stop turbo (167 % of base speed); with Windows' boost
 mode off as well it is 80 %, and the heat sensor read 54 instead of 91 °C after the same short load. If a shutdown leaves turbo off: `.venv/bin/python tools/heat_guard/guarded.py --restore-turbo`.
+
+**User, 2026-12-29:** the rest of SubVLA runs on Vast.ai, not on this laptop: the trial of 26 December ended in a 4th sudden shutdown, with the GPU at 51 °C and the heat sensor at 56 °C.
+All three parts of the fresh comparison (before, after, baseline) are run again on ONE rented box, so that only the two flags differ. Fixed before any result: only the Vast run counts; the
+laptop's cases (134 before, 2 after) are reported beside it as a cross-check, never mixed in. Approved for now: the smoke test only, at most $0.75, box deleted afterwards (`tools/vast_compare/`).

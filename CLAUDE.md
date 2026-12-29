@@ -100,4 +100,5 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-26: **PAUSED** after three sudden laptop shutdowns during runs. The user stopped at 131 of 318 cases of the fresh comparison (seed 4251); the saved files show
   134 (part "before" complete, "after" 0 of 134, "baseline" 0 of 50): `docs/results/2026-12-26_fresh_comparison_paused.md`. User 2026-12-26: go on, carefully (`docs/decisions_log.md`). After another shutdown: do NOT restart, wait for the user.
   Until the comparison is finished, change NOTHING in `subvla_core/`, `scripts/`, `config/`, `ros2_ws/`, `third_party/`: the 134 saved cases belong to exactly this code.
+- User 2026-12-29: **no more runs on this laptop** (4th sudden shutdown). The comparison is run again on one Vast box, all three parts (`tools/vast_compare/`, `docs/decisions_log.md`). Approved: smoke test, at most $0.75.
 - 2026-12-26: the repository goes public (https://github.com/mrsssok2/subvla, MIT). The user pushes. Never commit keys, private details, weights or recordings.

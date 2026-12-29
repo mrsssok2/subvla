@@ -28,7 +28,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from scripts import vast_speed_test as V  # noqa: E402
 from scripts.vla_box import sha  # noqa: E402
 
-APPROVED_USD = None                 # the user's yes: dollars in total for smoke test and comparison, with date. None: nothing can be rented
+APPROVED_USD = 0.75                 # user, 2026-12-29: smoke test only, at most $0.75. The comparison needs a second yes. Dollars in total; None: nothing can be rented
 V.LABEL = LABEL = "subvla-compare"
 IMAGE = "ros:jazzy-ros-base"
 DISK = 50
