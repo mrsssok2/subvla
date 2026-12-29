@@ -11,7 +11,7 @@ Position comes from the simulator. Source: `results/vast_compare/box_68797119/` 
 
 - Both models are byte-identical to the laptop's. Gazebo drew on the RTX 4090. Answers were under the 200 ms limit in all 3 VLA cases (laptop: 0.7 to 1.8 s with the corrected measurement).
 - Box: RTX 4090, Xeon Gold 6530, South Korea, $0.414 per hour. Gazebo there is slightly newer than on the laptop.
-- **Real cost: $0.375** (credit $1.6991 to $1.3240, both attempts, limit $0.75). About 50 minutes rented; the upload took about 47 of them (VPN drops), installing 3, the test 2.
+- **Real cost: $0.391** (credit $1.6991 to $1.3085, read 2 minutes after deleting, both attempts, limit $0.75). About 50 minutes rented; the upload took about 47 of them (VPN drops), installing 3, the test 2.
 - First attempt: a host whose own Docker was broken; deleted after about 2 minutes, under $0.001.
 
 **Pace without loading the models:** 0.52 s per simulated second for the VLA (2 cases), 0.28 for the baseline (1 case). ESTIMATE for the comparison (318 cases): 1.3 to 2.0 h of flying.
