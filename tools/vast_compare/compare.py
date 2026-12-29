@@ -233,6 +233,55 @@ def finish(box, info, all_here):
     return 0 if gone and info.get("job_exit") == 0 else 1
 
 
+def network():
+    """'VPN', 'direct' or '?': whether Proton's network adapter is up on Windows."""
+    try:
+        out = subprocess.run(["/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-Command", "@(Get-NetAdapter -IncludeHidden | ? { $_.Name -match 'Proton' -and $_.Status -eq 'Up' }).Count; 'ok'"],
+                             capture_output=True, text=True, timeout=20, cwd="/mnt/c").stdout.split()
+    except (OSError, subprocess.TimeoutExpired):
+        return "?"
+    return "?" if "ok" not in out else "VPN" if out[0] not in ("ok", "0") else "direct"
+
+
+def upload(box, until):
+    """Goes on exactly where it stopped (rsync --append-verify), also when the network changes in between. True: everything is there."""
+    files = [str(UP / f) for f in ("MANIFEST.json", *json.loads((UP / "MANIFEST.json").read_text())["files"])]
+    say = lambda *x: print(time.strftime("%H:%M:%S"), *x, flush=True)
+    while time.time() < until:
+        net, sent, told = network(), 0, time.time()
+        p = subprocess.Popen(["rsync", "-t", "--append-verify", "--timeout=30", "-e", " ".join(box.ssh) + " -o ServerAliveInterval=5 -o ServerAliveCountMax=4", *files, f"{box.who}:/workspace/up/"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        began = time.time()
+        while p.poll() is None and time.time() < until:
+            time.sleep(3)
+            if time.time() - told >= 30:
+                try:
+                    now = int(re.search(r"rchar: (\d+)", Path(f"/proc/{p.pid}/io").read_text())[1])
+                except (OSError, TypeError):
+                    continue
+                say(f"upload over {net}: read {now / 1e6:.0f} MB, {(now - sent) / (time.time() - told) / 1000:.0f} kB/s (the part already there is only read, not sent)")
+                sent, told = now, time.time()
+                if (new := network()) != net:
+                    say(f"network changed: {net} -> {new}, the upload goes on from where it is")
+                    break
+        if p.poll() is None:
+            p.terminate()
+        err = p.communicate()[1]
+        if p.returncode == 0:
+            return True
+        say(f"upload over {net} interrupted after {time.time() - began:.0f} s: {(err.strip().splitlines() or ['-'])[0][:110]}")
+        time.sleep(5)
+    return False
+
+
+def begin(box, info):
+    """Upload, then the job. Leaves at least 35 minutes for the work."""
+    if not upload(box, info["ends"] - 2100):
+        raise V.Stop("the upload does not get through in time")
+    text = base64.b64encode(job(info["what"]).encode()).decode()
+    if box.do(f"echo {text} | base64 -d > /workspace/job.sh && (setsid nohup bash -c 'bash /workspace/job.sh 2>&1 | tee /workspace/job.out > /proc/1/fd/1' > /dev/null 2>&1 < /dev/null &) ; echo ok", 60) != "ok":
+        raise V.Stop("the job could not be started")
+
+
 def checks(a):
     if V.ours(V.vast("show", "instances")):
         raise V.Stop("a box of ours exists already: `resume` or `clean`")
@@ -266,15 +315,7 @@ def rent(a):
         test = "import sys, urllib.request as u; [u.urlopen(x, timeout=20).read(100) for x in sys.argv[1:]]"
         if box.do(f"python3 -c '{test}' {NEEDS} && echo ok", 90) != "ok":
             raise V.Stop("the box cannot reach Hugging Face, PyPI or ROS")
-        for _ in range(30):                     # about 420 MB
-            if box.copy([str(UP / f) for f in ("MANIFEST.json", *json.loads((UP / "MANIFEST.json").read_text())["files"])], f"{box.who}:/workspace/up/", 1200):
-                break
-            if time.time() - t0 > 2400:
-                raise V.Stop("the upload does not get through")
-            time.sleep(5)
-        text = base64.b64encode(job(a.what).encode()).decode()
-        if box.do(f"echo {text} | base64 -d > /workspace/job.sh && (setsid nohup bash -c 'bash /workspace/job.sh 2>&1 | tee /workspace/job.out > /proc/1/fd/1' > /dev/null 2>&1 < /dev/null &) ; echo ok", 60) != "ok":
-            raise V.Stop("the job could not be started")
+        begin(box, info)
         started = True
         print("job started. The box now works on its own", flush=True)
         return finish(box, info, follow(a, box, info))
@@ -294,7 +335,16 @@ def resume(a):
         print(f"the box has stopped itself; {n} scores from its log are in results/vast_compare. Starting it to fetch the rest (this costs again)", flush=True)
         V.vast("start", "instance", ident, raw=False)
         info["ends"] = time.time() + 1200
-    return finish(box := Box(a, ident, *V.login(ident, a, info, time.time() + V.READY)), info, follow(a, box, info))
+    box = Box(a, ident, *V.login(ident, a, info, time.time() + 1800))
+    if box.do("test -f /workspace/job.sh || echo new") == "new":               # the laptop side stopped before the job had begun
+        try:
+            begin(box, info)
+        except V.Stop:
+            note(ident, info["what"], (time.time() - info["began"]) / 3600 * info["usd_h"] + info["traffic_usd"])
+            print("box deleted:", V.delete(ident))
+            raise
+        print("job started. The box now works on its own", flush=True)
+    return finish(box, info, follow(a, box, info))
 
 
 def main():
