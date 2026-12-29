@@ -323,7 +323,8 @@ def rent(a):
     if not 0 < a.max_usd <= APPROVED_USD - spent():
         raise V.Stop(f"limit ${a.max_usd} does not fit: ${APPROVED_USD} approved, ${spent():.2f} spent")
     checks(a)
-    p = choose(V.vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph"), a.max_usd, 1.5 if a.what == "smoke" else 6)
+    offers = [o for o in V.vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph") if a.offer in (None, o["id"])]
+    p = choose(offers, a.max_usd, 1.5 if a.what == "smoke" else 6)
     print("box:", p, flush=True)
     t0 = time.time()
     info = {**p, "what": a.what, "began": t0, "ends": t0 + p["hours"] * 3600}
@@ -373,6 +374,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("what", choices=["pack", "offers", "smoke", "compare", "resume", "clean"])
     p.add_argument("--max-usd", type=float, default=0)
+    p.add_argument("--offer", type=int, help="only this one; gone = nothing is rented")
     p.add_argument("--key", type=Path, default=ROOT / "results/tools/vast_key.pub")
     p.add_argument("--poll", type=float, default=10)
     p.add_argument("--every", type=float, default=60, help="seconds between two copies home")
