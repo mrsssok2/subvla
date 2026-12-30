@@ -324,7 +324,8 @@ def rent(a):
     if not 0 < a.max_usd <= APPROVED_USD - spent():
         raise V.Stop(f"limit ${a.max_usd} does not fit: ${APPROVED_USD} approved, ${spent():.2f} spent")
     checks(a)
-    offers = [o for o in V.vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph") if not a.machine or o.get("machine_id") in a.machine]
+    # Vast's search shows only a changing part of all offers: a wanted machine must be asked for by its number (2026-12-30)
+    offers = [o for m in a.machine or [None] for o in V.vast("search", "offers", QUERY + (f" machine_id={m}" if m else ""), "--storage", DISK, "-o", "dph")]
     p = choose(offers, a.max_usd, 1.5 if a.what == "smoke" else MOST_H)
     print("box:", p, flush=True)
     t0 = time.time()
