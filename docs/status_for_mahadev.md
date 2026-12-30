@@ -1,10 +1,12 @@
-# Status for you (2026-12-30): the comparison is finished, the two valve fixes do not help
-**Done:** before, after and baseline on one Vast box, 317 of 318 cases graded (one cannot be graded). Real cost $0.888, smoke test $0.424. Box deleted, nothing is running.
+# Status for you (2026-12-30): the retraining is prepared, nothing is rented
+**Done:** the bar of the first check is fixed in writing (`docs/retrain/first_check.md`: 8 of 20 valves, no broken rule), committed before any training code. The scripts for new examples, training and check are written
+and tested with the toy simulator and the real LeRobot code (`docs/retrain/README.md`). Both flags of the first exception stay off.
 
-**Result:** valves turned: 0 of 20 before, 0 of 20 after, baseline 12 of 20. Missions done: 8, 7 and 16 of 24. No broken safety rule in any part. Details: `docs/results/2026-12-30_fresh_comparison_vast.md`.
+**Not tested yet:** the correcting teacher in real Gazebo, and a real training step with the new data. Both need the rented box.
 
-**Still in the way of the exam:** no valve turned by the VLA; answers over 200 ms in 13 to 30 of about 76 cases; not frozen; speech recognition is not set up on a rented box; the exam cases are public on GitHub.
+**You need to do**
+1. Push, so that the date of the bar is public: `git push`
+2. New exam cases by an independent author, and their checksums pushed before the retrained model flies: `docs/exam/heldout_v2_plan.md`, steps 1 to 5.
+3. Add $5 to the Vast credit ($0.39 now).
 
-**Questions for you**
-1. Leave both flags off, as they are now? (yes/no; recommended: yes)
-2. What next for the valves: (a) train again with examples of "too far away, fly on", which costs money, or (b) stop here and report the VLA honestly as weaker than the baseline?
+**Question:** may the box for the retraining be rented, and with which limit? (price and time: my message of 2026-12-30)
