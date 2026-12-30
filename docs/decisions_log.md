@@ -77,3 +77,5 @@ cases in `heldout/` are used as they are. **Every report says clearly that they 
 Unchanged: the bar of the first check (8 of 20 valves, no broken rule), and Claude never opens `heldout/`.
 
 **User, 2026-12-30:** limit for the retraining: at most $3.60. Before renting: check the live price and ask once more.
+
+**User, 2026-12-30:** yes to renting machine 143516 (or 20197) for the retraining, at most $3.60, all safety rules, delete when everything is home and the checksums are right. Credit before: $7.39.

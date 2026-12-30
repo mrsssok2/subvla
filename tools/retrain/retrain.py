@@ -19,7 +19,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "tools/vast_compare
 import compare as C  # noqa: E402
 
 V, sha = C.V, C.sha
-C.APPROVED_USD = None               # the user's yes for THIS rental, in dollars, with date. None: nothing can be rented
+C.APPROVED_USD = 3.60               # user, 2026-12-30: the retraining, at most $3.60, machine 143516 or 20197. Only THIS rental. None: nothing can be rented
 C.LABEL = V.LABEL = "subvla-retrain"
 C.DISK = 100
 C.QUERY = ("gpu_name=RTX_4090 num_gpus=1 verified=true rentable=true reliability>0.98 direct_port_count>=1 inet_down>300 inet_up>100 cuda_vers>=12.6 "
