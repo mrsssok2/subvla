@@ -38,6 +38,7 @@ GB_IN, GB_OUT = 14.0, 0.2           # traffic: image, Gazebo, PyTorch, base mode
 UP, OUT, SEED1 = ROOT / "results/vast_compare/upload", ROOT / "results/vast_compare", ROOT / "results/dev_suites/seed1"
 MODELS = ("camera_sonar_009500", "camera_only_009500")
 IDLE_S = 1800
+MOST_H = 6                          # hours per rental at most, however much the money would pay for
 SPARE_S = 600                       # no new case in the last 10 minutes that the money pays for: they are for copying home and deleting
 OUT_OF_MONEY = 3                    # box_run.py stopped cleanly between two cases
 BROKEN = (15249,)                   # machines whose own Docker does not work ("unknown flag: --runtime", 2026-12-29)
@@ -324,7 +325,7 @@ def rent(a):
         raise V.Stop(f"limit ${a.max_usd} does not fit: ${APPROVED_USD} approved, ${spent():.2f} spent")
     checks(a)
     offers = [o for o in V.vast("search", "offers", QUERY, "--storage", DISK, "-o", "dph") if not a.machine or o.get("machine_id") in a.machine]
-    p = choose(offers, a.max_usd, 1.5 if a.what == "smoke" else 6)
+    p = choose(offers, a.max_usd, 1.5 if a.what == "smoke" else MOST_H)
     print("box:", p, flush=True)
     t0 = time.time()
     info = {**p, "what": a.what, "began": t0, "ends": t0 + p["hours"] * 3600}

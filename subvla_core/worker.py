@@ -1,7 +1,7 @@
 """Runs one episode in Gazebo inside the ROS image: job as JSON on stdin, record as JSON to the given file.
 
 The job contains the case. Nothing of it is printed; errors are given back as their type only (gazebo_backend.py, exam rules).
-Controllers: teacher, baseline, vla; demo (record a demonstration) and replay (make the pictures of a recorded demonstration).
+Controllers: teacher, baseline, vla; demo (record a demonstration), takeover (record a correction, takeover.py) and replay (make the pictures of a recorded one).
 """
 import json
 import os
@@ -51,6 +51,17 @@ def run(job, case, limit_s, make_sim, heard=None):
         sim = make_sim(case, job["seed"], False, "winch")
         try:
             return record_demo(case, sim, job["seed"], job["record"])
+        finally:
+            sim.close()
+    if job["controller"] == "takeover":
+        from subvla_core.takeover import record
+        from subvla_core.vla_link import Client
+        from subvla_core.vla_pilot import VlaPilot, load_config
+        cfg, vla = load_config(), job["lead"] == "vla"
+        sim = make_sim(case, job["seed"], vla, "winch")
+        try:
+            return record(case, sim, job["seed"], job["record"], job["lead"],
+                          lambda view: VlaPilot(view, Client(os.environ["SUBVLA_VLA_SOCKET"], "camera_sonar", cfg["server_wait_s"]), ("camera", "sonar"), cfg))
         finally:
             sim.close()
     if job["controller"] == "replay":                       # here `case` is the whole demonstration

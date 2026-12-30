@@ -33,3 +33,13 @@ train:
 models:                         # inference
   image: gurdy3/vla:cuda        # existing image, read-only use
   tokenizer: models/smolvlm2_meta
+
+retrain:                        # second named exception (user, 2026-12-30): docs/retrain/. The bar of the first check is in docs/retrain/first_check.md, not here
+  examples:                     # usable corrections wanted: [who flies first, skill, number]
+    - [vla, close_valve, 150]
+    - [arm, close_valve, 150]
+    - [near, close_valve, 50]
+    - [vla, find_leak, 100]
+  still_random: 0.5             # share of training samples with a random "seconds without moving"
+  steps: 6000                   # on top of the 9,500, learning rate from the start again
+  batch: 64

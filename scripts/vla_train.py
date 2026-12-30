@@ -2,6 +2,7 @@
 """lerobot-train (0.4.2) with four changes. ONLY for the rented box, never on the laptop (CLAUDE.md rule 4). Same arguments as lerobot-train, plus:
 
   --subvla.camera_only     the comparison model: its sonar picture is always black
+  --subvla.still_random=P  this share of the samples gets a random "seconds without moving" (retraining 2026-12-30: the model relied on it too much). Default 0
 1. Noise and missing sensors (config/vla.yaml, dropout) are made anew whenever a sample is read.
 2. The model takes its sizes from our data. The base checkpoint's own list (6 actions) would cut our actions when flying.
 3. LeRobot 0.4.2 looks for the padding mask under a wrong name ("actions_id_pad"), so padding is never masked. It gets both names here.
@@ -15,14 +16,14 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from subvla_core.vla_io import IMAGES, add_noise, drop_sensors  # noqa: E402
+from subvla_core.vla_io import IMAGES, STATE, add_noise, drop_sensors  # noqa: E402
 from subvla_core.vla_pilot import load_config  # noqa: E402
 
 
 class Sensors:
     """A LeRobotDataset whose samples get noise and missing sensors. Everything else is passed on."""
-    def __init__(self, data, cfg, camera_only):
-        self.data, self.cfg, self.camera_only, self.rng, self.worker = data, cfg, camera_only, None, None
+    def __init__(self, data, cfg, camera_only, still_random=0.0):
+        self.data, self.cfg, self.camera_only, self.still_random, self.rng, self.worker = data, cfg, camera_only, still_random, None, None
 
     def __getattr__(self, name):
         if name == "data":                      # while being unpickled in a loader process
@@ -45,11 +46,14 @@ class Sensors:
         img, _ = drop_sensors(img, self.cfg["dropout"], self.rng, self.camera_only)
         for n, k in IMAGES.items():
             x[k] = torch.from_numpy(np.ascontiguousarray(img[n].transpose(2, 0, 1))).float()
+        if self.still_random and self.rng.random() < self.still_random:
+            x["observation.state"] = x["observation.state"].clone()
+            x["observation.state"][..., STATE.index("still")] = float(self.rng.uniform(0, 5))
         x["actions_id_pad"] = x["action_is_pad"]
         return x
 
 
-def patch(train, camera_only):
+def patch(train, camera_only, still_random=0.0):
     """Changes the module lerobot.scripts.lerobot_train."""
     make_dataset, make_policy, processors, update = train.make_dataset, train.make_policy, train.make_pre_post_processors, train.update_policy
 
@@ -85,13 +89,14 @@ def patch(train, camera_only):
         load_rng_state(d)
         return load_training_step(d), optimizer, load_scheduler_state(scheduler, d) if scheduler is not None else None
     train.load_training_state = state
-    train.make_dataset = lambda cfg: Sensors(make_dataset(cfg), load_config(), camera_only)
+    train.make_dataset = lambda cfg: Sensors(make_dataset(cfg), load_config(), camera_only, still_random)
     train.make_policy, train.make_pre_post_processors, train.update_policy = policy, pre_post, checked
 
 
 def main():
     camera_only = "--subvla.camera_only" in sys.argv
-    sys.argv = [x for x in sys.argv if x != "--subvla.camera_only"]
+    still = next((float(x.split("=", 1)[1]) for x in sys.argv if x.startswith("--subvla.still_random=")), 0.0)
+    sys.argv = [x for x in sys.argv if not x.startswith("--subvla.")]
     import lerobot
     if lerobot.__version__ != load_config()["train"]["lerobot"]:
         raise SystemExit(f"LeRobot {lerobot.__version__}: this script was written and checked for {load_config()['train']['lerobot']}")
@@ -99,7 +104,7 @@ def main():
     if not torch.cuda.is_available():
         raise SystemExit("no GPU: training runs only on the rented box")
     from lerobot.scripts import lerobot_train
-    patch(lerobot_train, camera_only)
+    patch(lerobot_train, camera_only, still)
     lerobot_train.main()
 
 

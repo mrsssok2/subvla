@@ -60,6 +60,10 @@ class BoxBackend:
             json.dump(data, f)
         if "error" in data:
             raise type(data["error"], (GazeboFault,), {})()
+        pictures = path.with_name(path.name + ".zip")
+        if pictures.exists():
+            data["record"]["zip"] = pictures.read_bytes()
+            pictures.unlink()
         return data["record"]
 
     def start_server(self, wait_s=300):
