@@ -1,9 +1,18 @@
-# Status for you (2026-12-30): the retraining is prepared, nothing is rented
-**Done:** the bar of the first check is fixed and public (`docs/retrain/first_check.md`: 8 of 20 valves, no broken rule). The scripts for new examples, training and check are written and tested with the toy simulator
-and the real LeRobot code (`docs/retrain/README.md`). Both flags of the first exception stay off. You approved at most $3.60.
+# Status for you (2026-12-31): the first check failed, 0 of 20 valves
+- **Valves turned: 0 of 20** (bar: 8). Not one moved.
+- **Safety: no broken rule** in all 40 cases.
+- **Leaks: 8 of 20.** On the 10 cases that the old model also flew: 7 before, 3 now. So the new model is probably worse there.
+- **Real cost: $1.57** of the $3.60. Your credit is $5.82.
+- As you said, nothing more was trained. Model and results are home, the checksum is right, the box is deleted, nothing is running.
 
-**Changed:** no new exam cases. The existing ones stay, and every report says that they were public on GitHub before the run, so the exam is not blind.
+**Why, in short:** the robot now stops about 2 m before the valve and waits until the time is up. Probably I took away its only signal for "go now" (it is likely, not proven). Details:
+`docs/results/2026-12-31_retraining_first_check.md`.
 
-**Not tested yet:** the correcting teacher in real Gazebo, and a real training step with the new data. Both need the rented box.
+**Good news:** answers take 131 ms on that box, under the 200 ms limit in every case.
 
-**You need to do:** add $5 to the Vast credit ($0.39 now) and switch on Proton VPN (fast location). Then Claude checks the live price and asks once before renting.
+**Questions for you**
+1. Keep the old models, not the retrained one? (yes/no; recommended: yes)
+2. Stop improving the valves here? (yes/no; recommended: yes. The one paid retry of the plan is used up; another round needs a third exception and more money, with no good reason to expect 8 of 20.)
+3. If yes to both: take the exam once with the old models, about $1.65 (ESTIMATE), and report honestly that it is not blind and that valves do not work? (yes/no)
+
+Not started, waiting for you: the final dev check, the exam, any new rental.
