@@ -79,3 +79,6 @@ Unchanged: the bar of the first check (8 of 20 valves, no broken rule), and Clau
 **User, 2026-12-30:** limit for the retraining: at most $3.60. Before renting: check the live price and ask once more.
 
 **User, 2026-12-30:** yes to renting machine 143516 (or 20197) for the retraining, at most $3.60, all safety rules, delete when everything is home and the checksums are right. Credit before: $7.39.
+
+**User, 2026-12-31 (night):** if the first check passes, train the camera-only model within the $3.60; if it fails, train nothing more. Either way: everything home, checksums right, box deleted, summary in
+`docs/status_for_mahadev.md`. No final dev check, no exam, no new rental without the user's yes. The box must not be deleted before the models are home: its own timer can now only stop it, not delete it.
