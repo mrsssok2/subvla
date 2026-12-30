@@ -53,6 +53,7 @@ flowchart TD
 - The VLA is trained and flies in Gazebo, but it is **not ready**: in development tests it has not turned a single valve. A scripted baseline does clearly better.
 - Two fixes for the valves were tested on fresh cases and did **not** help: 0 of 20 valves turned before and after, baseline 12 of 20. They stay off.
 - The held-out exam has **not** been run. All numbers so far are development numbers, one run each.
+- When it runs, it will **not be a blind exam**: its cases have been public in this repository since 2026-12-26.
 
 | Development cases, seed 1, Gazebo | VLA (camera + sonar) | Scripted baseline |
 |---|---|---|

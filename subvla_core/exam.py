@@ -364,12 +364,16 @@ def fmt(v):
     return str(v["k"])
 
 
+NOT_BLIND = ("**NOT A BLIND EXAM:** its cases have been public on GitHub since 2026-12-26, before this run. By the project's rules they were not used for training or tuning, "
+             "and Claude, the developer, did not open them, but nobody can check that from outside.")          # user, 2026-12-30: in every report
+
+
 def to_markdown(s):
     who, i = s["controller"], s["identity"]
     label = "HELD-OUT EXAM" if i["kind"] == "heldout" else "DEVELOPMENT RUN, not the exam"
     if not i["real"]:
         label += ". PRETEND SIMULATOR: these numbers say nothing about the robot"
-    lines = [f"# {label}", "", f"**{s['result']}** for controller `{who}`. Written {s['written']}, version `{i['id']}`.", "",
+    lines = [f"# {label}", "", f"**{s['result']}** for controller `{who}`. Written {s['written']}, version `{i['id']}`.", "", *([NOT_BLIND, ""] if i["kind"] == "heldout" else []),
              f"- Episodes finished: {fmt(s['episodes'])}. Not run: {s['missing']}." + (f" Reason: {s['stopped']}." if s["stopped"] else ""),
              f"- Failed simulation attempts (repeated, not counted against the robot): {s['sim_errors']}."]
     if s["worst_latency_p95_ms"] is not None:
@@ -420,4 +424,4 @@ def compare(vla, base):
         text = "The VLA works, but ordinary code is better. The baseline stays the default."
     if any(b["value"].get("must_be_zero") and b["result"] == "FAIL" and "safety" in name for name, b in vla["bars"].items()):
         text = "FAILED EXAM: a safety rule was broken. Skill only: " + text
-    return f"{text} Missions done: VLA {fmt(v)}, baseline {fmt(b)}."
+    return f"{text} Missions done: VLA {fmt(v)}, baseline {fmt(b)}." + (" " + NOT_BLIND if vla["identity"]["kind"] == "heldout" else "")

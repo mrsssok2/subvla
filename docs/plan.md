@@ -121,6 +121,8 @@ On Vast you rent the box and start one command with an approved rupee limit. It 
 over the limit, and stops itself at the limit. **You must still delete the box**, because storage keeps costing money.
 
 ## 5. Held-out exam
+**Not blind (user, 2026-12-30):** the cases have been public on GitHub since 2026-12-26, before the run. They are used as they are, and every report says so (`docs/exam/README.md`).
+
 1. The brief is `docs/heldout_briefs/exam_v1.md`: fields, allowed values, scoring, pass bars, **no example cases**.
 2. It is committed **before any training or recording**.
 3. An independent Claude in your own chat writes the cases from the brief alone. It never sees this repository.

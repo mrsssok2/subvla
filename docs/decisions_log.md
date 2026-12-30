@@ -71,3 +71,9 @@ one named change and one paid retry; the two flags were the first exception, thi
 
 **User, 2026-12-30:** the public exam cases (v1) are retired. New cases by an independent author, pinned before any run of the retrained model: `docs/exam/heldout_v2_plan.md`.
 Step 1 is approved: preparation on the laptop, nothing rented. Before renting: show the tested script and the live price and ask again.
+
+**User, 2026-12-30, CHANGE OF PLAN:** no independent author and no new exam cases; the entry above about retiring v1 no longer holds, and `heldout_v2_plan.md` is removed (it stays in the git history). The existing
+cases in `heldout/` are used as they are. **Every report says clearly that they were public on GitHub (since 2026-12-26) before the run, so the exam is not blind**; the exam program writes it by itself.
+Unchanged: the bar of the first check (8 of 20 valves, no broken rule), and Claude never opens `heldout/`.
+
+**User, 2026-12-30:** limit for the retraining: at most $3.60. Before renting: check the live price and ask once more.

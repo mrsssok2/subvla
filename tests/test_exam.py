@@ -322,6 +322,21 @@ def test_comparison_sentences(tmp_path):
     assert say(60, 1, broken=True).startswith("FAILED EXAM") and say(60, 1, missing=1) == "NOT COMPLETE"
 
 
+def test_every_exam_report_says_that_it_is_not_blind(tmp_path):
+    """User, 2026-12-30: the cases were public on GitHub before the run. Development reports do not say it."""
+    dev = tmp_path / "dev"
+    dev.mkdir()
+    for name, f in ALL.items():
+        (dev / f"{name}.yaml").write_text(yaml.safe_dump(f()))
+    assert cli("run", "--dev", dev, "--fake", "--out", tmp_path / "out")[0] in (0, 1)
+    s = json.loads((tmp_path / "out/summary.json").read_text())
+    assert "NOT A BLIND EXAM" not in exam.to_markdown(s)
+    s["identity"] = {"kind": "heldout", "real": True, "id": "x"}
+    assert "public on GitHub since 2026-12-26" in exam.to_markdown(s)
+    r = lambda k: {"identity": s["identity"], "missing": 0, "suites": {"mission_v1": {"both": {"done": exam.share(k, 72)}}}, "bars": {}}
+    assert "NOT A BLIND EXAM" in exam.compare(r(30), r(20))
+
+
 # ---- command line
 def cli(*args, **env):
     r = subprocess.run([sys.executable, ROOT / "scripts/exam.py", *map(str, args)], capture_output=True, text=True, timeout=60)
