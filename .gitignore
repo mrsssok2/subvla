@@ -24,3 +24,5 @@ ros2_ws/log/
 *.mcap
 *.mp4
 *.log
+# the new exam cases stay private until the exam is over (docs/exam/heldout_v2_plan.md)
+heldout_v2/

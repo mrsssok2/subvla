@@ -64,3 +64,10 @@ laptop's cases (134 before, 2 after) are reported beside it as a cross-check, ne
 
 **User, 2026-12-30:** the full comparison on one rented box, hard limit $1.25 (the real credit is $1.28, nothing was topped up). The box has its own self-stop timer, tested before the run starts.
 Results come home every minute. When the money is nearly used up: no new case, everything home, box deleted, the rest later on a new box.
+
+**User, 2026-12-30, SECOND NAMED EXCEPTION:** both flags of the first exception did not help (0 of 20 valves) and stay off. Now one retraining with new examples for valves and leaks, both models. `docs/plan.md`, section 6, allows
+one named change and one paid retry; the two flags were the first exception, this retraining is the **second named exception**. Every report must name both. The bar of the first check is fixed in
+`docs/retrain/first_check.md` (8 of 20 valves, no broken rule), before any code or training. A further round would need a third exception.
+
+**User, 2026-12-30:** the public exam cases (v1) are retired. New cases by an independent author, pinned before any run of the retrained model: `docs/exam/heldout_v2_plan.md`.
+Step 1 is approved: preparation on the laptop, nothing rented. Before renting: show the tested script and the live price and ask again.
