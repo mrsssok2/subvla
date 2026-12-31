@@ -1,5 +1,5 @@
 # Status for you (2026-12-31): the project is finished
-The last check is done: **all three repairs missed their bars and stay off** (`docs/results/2026-12-31_last_check.md`). Cost $0.30, credit about $2.26. Box deleted, nothing is running or rented. The demo film is in `results/last_check/film/` (MP4 and GIF, not in git).
+The last check is done: **all three repairs missed their bars and stay off** (`docs/results/2026-12-31_last_check.md`). Cost $0.30, credit about $2.26. Box deleted, nothing is running or rented. The demo film is in `results/last_check/film/` (MP4, not in git); a small GIF and three stills are in the README.
 
 **Open, only you can do it:** `git push`, and, if you want, publish the cases of the second exam.
 

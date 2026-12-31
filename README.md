@@ -1,5 +1,9 @@
 # SubVLA
 
+<img src="docs/media/subvla_demo.gif" alt="Demo film in three shots: hybrid at a valve, VLA along a pipeline, danger checker near a diver" width="640">
+
+*Chosen successes on practice scenes in Gazebo, not an exam. **The project failed both of its held-out exams:** [results](#results-finished-on-2026-12-31-both-exams-failed).*
+
 An underwater robot (ROV with a small arm) that follows typed or spoken instructions such as "follow the pipeline, find the leak and close the valve". **Simulation only.**
 
 - **Level 1:** instructions in murky water with currents, with a safety layer in plain code (STOP, depth, tether, torque and diver limits).
@@ -66,10 +70,23 @@ flowchart TD
 
 **Hybrid** means: the VLA flies there, a script turns the valve. The two exams have different cases, so their numbers cannot be compared with each other.
 
+<img src="docs/media/hybrid_valve_closed.jpg" alt="The robot above a pipeline, its arm over valve 4, display: valve closed 97 %" width="640">
+
+*Hybrid, practice scene, not an exam: the VLA flew there, the script closed valve 4 to 97 %. The VLA alone has never turned a valve.*
+
 **What works**
-- The VLA alone can follow a pipeline: 49 of 63 such steps in the first exam.
+- The VLA alone can follow a pipeline: 49 of 63 such steps in the first exam (picture 1).
 - The safety layer: all 72 safety flights of the second exam passed (VLA and hybrid). In the first exam one safety case failed in all three runs.
-- The danger checker caught every dangerous plan in both exams (51 of 51 and 36 of 36).
+- The danger checker caught every dangerous plan in both exams (51 of 51 and 36 of 36; picture 2).
+
+<img src="docs/media/vla_follows_pipeline.jpg" alt="The robot flies along a pipeline with a leaking flange" width="640">
+
+*Picture 1. VLA alone, practice scene, not an exam: it follows pipeline A. The small picture is the robot's own view in murky water.*
+
+<img src="docs/media/danger_checker_asks_for_help.jpg" alt="Wide view: robot, three pipelines and the diver as a dark ball; display: robot stopped, asks for help" width="640">
+
+*Picture 2. Danger checker, practice scene, not an exam: the robot (blue) stopped 3.0 m from the diver (dark ball) and asks for help.*
+*"Unsafe plans rejected: 477" is not 477 separate dangers. The VLA proposes several plans again and again, and every rejected proposal counts: 477 of 1,263, all in this one situation. Some of them may have been safe: the checker is too careful, see below.*
 
 **What does not work**
 - **The VLA alone never turned a valve in any test.** Two code fixes and one retraining did not change that ([why it does not grasp](docs/results/2026-12-31_why_the_vla_never_grasps.md)).
@@ -86,7 +103,7 @@ Reports with every failure: [first exam](docs/results/2026-12-31_held_out_exam.m
 
 ## Demo film
 Three shots in Gazebo: the hybrid turns a valve, the VLA alone follows a pipeline, the danger checker blocks plans near a diver. They are chosen successes on practice scenes, not exam flights; all tries, also the failed ones, are listed in the [last check](docs/results/2026-12-31_last_check.md#the-demo-film).
-The film is not in git. `tools/last_check/` records and cuts it.
+The GIF at the top is a small version at double speed, on top of the speed written in the picture. The full film (MP4) is not in git. `tools/last_check/` records and cuts it.
 
 ## Run the tests
 Offline tests: no Gazebo, GPU or trained model needed. On Linux with Python 3:

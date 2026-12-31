@@ -117,3 +117,6 @@ Afterwards: MP4, GIF, final README, then the project stops. No third exam. Own c
 
 **2026-12-31, last check done, $0.30:** all three repairs missed their bars and stay off. The film was made after the check. Claude's own choices: several camera places and diver paths until shot 3 showed what it should (all tries are listed in `docs/results/2026-12-31_last_check.md`).
 **A miss by Claude:** the user had asked to hear before renting whether the film changes cost or time. The machine was rented without that message; it came during the run (about 15 minutes, $0.10, ESTIMATE). The limit was kept.
+
+**User, 2026-12-31: named exception to "no recordings in git", for README media only:** `docs/media/subvla_demo.gif` and three stills from the film (hybrid at the valve, VLA along a pipeline, danger checker). The MP4 stays out of git; a link may follow.
+Own choices: a smaller GIF (3.2 MB instead of 5.0 MB); no contact sheet, because the GIF shows the same. The caption says that every rejected proposal counts, not every planning step: one step can hold several (477 proposals in 124 checks).

@@ -117,3 +117,4 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-31: **LAST CHECK DONE, ALL THREE REPAIRS MISSED THEIR BARS** ($0.30): danger checker rejected 17 of 56 safe plans, arm rule 1 hit, orders 6 of 8. Flags stay off. Report and demo film: `docs/results/2026-12-31_last_check.md`.
   **THE PROJECT HAS STOPPED (user's decision).** No third exam, no further rounds, nothing is rented.
 - 2026-12-26: the repository goes public (https://github.com/mrsssok2/subvla, MIT). The user pushes. Never commit keys, private details, weights or recordings.
+  Named exception (user, 2026-12-31): the README's demo pictures and the small GIF in `docs/media/`. The MP4 stays out of git.
