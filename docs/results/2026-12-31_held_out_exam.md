@@ -112,6 +112,6 @@ flags off, no hybrid. Position comes from the simulator, the sonar is approximat
 | mission | m_three_steps_twin_pipes_diver | 2 of 3 | label_differs_from_the_map (find_leak, 1 of 3 steps) |
 
 ## Cost
-**$1.085** (credit $5.371 to $4.286, read right after deleting; limit $2.50). About 2.3 hours rented (RTX 4090, Ryzen 7 9800X3D). Box deleted.
+**$1.10** (credit $5.371 to $4.276, read some minutes after deleting; limit $2.50). About 2.3 hours rented (RTX 4090, Ryzen 7 9800X3D). Box deleted.
 
 This exam is now **used up**: it may serve as a regression test, never again as proof. Source: `results/exam/` and `results/exam_box/box_69127877/` (only on the laptop), ledger: `docs/exam/ledger.jsonl`.
