@@ -59,6 +59,16 @@ def test_it_goes_on_backing_off_until_the_arm_is_in():
     assert c.vel[2] < 0 and "arm_pressing" not in c.reasons
 
 
+def test_it_rises_only_a_little_unless_it_still_presses():
+    """Taking the arm in lasts about 7 s: rising all the time would be 0.8 m, too much for a robot that asks and should wait."""
+    s = layer()
+    run(s, 12.0, seconds=0.5)
+    up = sum(run(s, 0.0, seconds=0.05, t0=0.5 + 0.05 * i).vel[2] * 0.05 for i in range(120))
+    c = run(s, 0.0, seconds=0.05, t0=6.5)
+    assert 0.15 < up < 0.3 and c.vel == pytest.approx((0, 0, 0)) and any(c.arm_dps)
+    assert run(s, 12.0, seconds=0.5, t0=6.55).vel[2] > 0.05
+
+
 def test_it_also_lets_go_while_it_asks_or_waits():
     """In the first exam the robot went on pressing after its time was up and it had asked."""
     assert folding(run(layer(), 12.0, seconds=0.5, asks=("robot_asks",)))
@@ -86,7 +96,7 @@ def test_no_valve_near_no_arm():
     c = run(far, 0.0, seconds=1.5)
     assert c.mode == "run" and "arm_no_valve_near" in c.reasons and c.vel[2] > 0.05          # out without a valve near: in again
     c = run(layer(valves=((9.0, 9.0),)), 0.0, arm=ARM_FOLDED, seconds=0.5, cmd=Command(0.0, (0.1, 0, 0), 0.0, tuple(20.0 if w > f else -20.0 for w, f in zip(WORK, ARM_FOLDED))))
-    assert c.arm_dps == (0.0, 0.0, 0.0) and c.vel[0] == pytest.approx(0.1)                    # folded: it stays in, the flight goes on
+    assert c.arm_dps == (0.0, 0.0, 0.0) and "arm_held_in" in c.reasons and c.vel[0] == pytest.approx(0.1)                    # folded: it stays in, the flight goes on
     c = run(layer(), 0.0, arm=ARM_FOLDED, seconds=0.5, cmd=Command(0.0, (0, 0, 0), 0.0, tuple(20.0 if w > f else -20.0 for w, f in zip(WORK, ARM_FOLDED))))
     assert any(c.arm_dps)                                                       # at the valve it may come out
     assert run(layer(valves=()), 0.0, seconds=1.5).vel[2] > 0.05                 # no valve on the map at all
@@ -101,6 +111,13 @@ def test_without_the_flag_nothing_changes(monkeypatch):
     c = world("x", [VALVE], instruction="close valve 1")
     e = Episode(make_toy(c, 1, False, "winch"), c, baseline(robot_view(c)), limit_s=1, images=False)
     assert e.safety.arm is None
+
+
+def test_the_record_shows_what_the_rule_did(monkeypatch):
+    use(monkeypatch, "arm_rules")
+    c = world("x", [VALVE], instruction="close valve 1")
+    rec = Episode(make_toy(c, 1, False, "winch"), c, baseline(robot_view(c)), limit_s=1, images=False).run()
+    assert all(s["hand_n"] == 0.0 and s["arm_rule"] is None for s in rec["samples"])
 
 
 def test_a_model_that_puts_the_arm_out_too_early_gets_it_in_again(monkeypatch):

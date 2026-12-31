@@ -35,6 +35,16 @@ def cases(folder):
     return out
 
 
+def flags(cfg, more):
+    """More features, or with a minus fewer than in config/exam.yaml."""
+    return ",".join([f for f in cfg["flags"] if "-" + f not in more] + [f for f in more if f[0] != "-"])
+
+
+def extra(record):
+    """More to note about one flight. For tools that use this program (tools/rules_check)."""
+    return {}
+
+
 def summary(rows):
     out = {"claim": CLAIM, "cases": 20}
     for v in VARIANTS:
@@ -53,6 +63,7 @@ def main():
     p.add_argument("--sim", choices=["gazebo", "toy"], default="gazebo")
     p.add_argument("--server", nargs="+")
     p.add_argument("--few", type=int, help="rehearsal: only this many cases")
+    p.add_argument("--first", type=int, default=0, help="rehearsal: begin with this case")
     a = p.parse_args()
     exam.append = show
     cfg = yaml.safe_load((ROOT / "config/exam.yaml").read_text())
@@ -63,7 +74,7 @@ def main():
     log.parent.mkdir(parents=True, exist_ok=True)
     done, b, code = exam.read_log(log), BoxBackend(a.out / "hybrid/raw", {}, a.sim, server), 0
     try:
-        for seed, case in cases(a.suites)[: a.few]:
+        for seed, case in cases(a.suites)[a.first : a.first + a.few if a.few else None]:
             for v, (who, metres, more) in VARIANTS.items():
                 key = f"hybrid/{v}/seed{seed}/{case['id']}"
                 if key in done:
@@ -71,13 +82,13 @@ def main():
                 if a.until and time.time() > a.until - 240:
                     code = 3
                     return code
-                os.environ["SUBVLA_FLAGS"], os.environ["SUBVLA_SCRIPT_FROM_M"] = ",".join([*cfg["flags"], *more]), metres
+                os.environ["SUBVLA_FLAGS"], os.environ["SUBVLA_SCRIPT_FROM_M"] = flags(cfg, more), metres
                 job = {"key": key, "controller": who, "run": 1, "suite": "blind_v1", "arm": "both", "id": case["id"], "seed": int(exam.sha(f"1/blind_v1/{case['id']}".encode())[:8], 16)}
                 for attempt in range(1, cfg["tries_per_episode"] + 1):
                     try:
                         r = b.run(job, case, cfg["time_limit_s"]["blind_v1"])
                         exam.append(log, {**job, "variant": v, "seed_set": seed, **exam.grade_world("blind_v1", case, r, scoring, boxes), "help": r["help"], "latency_p95_ms": r["latency_p95_ms"],
-                                          "crashed": r["crashed"], "attempt": attempt, "at": exam.now()})
+                                          "crashed": r["crashed"], **extra(r), "attempt": attempt, "at": exam.now()})
                         break
                     except Exception as e:
                         print("SUBVLA no grade", key, attempt, type(e).__name__, flush=True)

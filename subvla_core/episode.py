@@ -128,6 +128,7 @@ class Episode:
             self.asked = True
             self.say("ask", reason=list(safe.reasons))
         self.mode = safe.mode
+        self.arm_rule = next((x for x in safe.reasons if x in ("arm_pressing", "arm_no_valve_near", "arm_held_in")), None)
         sim.tick(safe, TICK)
 
     def sense(self, n):
@@ -163,7 +164,7 @@ class Episode:
                              "divers": [f(p) for p, _ in self.sim.divers()], "tether_m": round(s.tether_out_m, 3), "torque_nm": round(s.wrist_torque_nm, 4),
                              "thrust": round(m["thrust"], 4), "arm_dps": round(m["arm_dps"], 3),
                              "valves": {k: round(v, 4) for k, v in self.sim.valves().items()}, "hit_n": round(m["hit_n"], 2),
-                             "mode": getattr(self, "mode", "run")})
+                             "mode": getattr(self, "mode", "run"), "hand_n": round(s.hand_force_n, 2), "arm_rule": getattr(self, "arm_rule", None)})
 
     def record(self):
         t = sorted(self.times) or [0.0]

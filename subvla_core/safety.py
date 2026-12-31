@@ -133,19 +133,19 @@ def project(want, limits, max_speed):
 class ArmRule:
     """Two rules about the arm (flag arm_rules). (1) Never keep pressing: back off upwards and take the arm in. (2) The arm is out only near a valve on the map.
     A sudden blow cannot be prevented by (1), only by not getting there, which is what (2) is for."""
-    LATE_S, IN_DEG, FAST = 1.0, 5.0, 25.0       # out without a valve near for this long; "in" within this many degrees; degrees per second for taking it in
+    LATE_S, IN_DEG, FAST, RISE_S = 1.0, 5.0, 25.0, 2.0       # out without a valve near for this long; "in" within this many degrees; degrees per second for taking it in; rises this long, longer only while it presses
 
     def __init__(self, cfg, valves):
         """valves: (x, y) of every valve on the map the robot was given."""
         self.cfg, self.valves = cfg, [tuple(v[:2]) for v in valves]
-        self.press_since = self.far_since = self.why = None
+        self.press_since = self.far_since = self.why = self.rise_from = None
         self.times = 0
 
     def _far(self, xy):
         return min((math.dist(xy, v) for v in self.valves), default=math.inf) > self.cfg["valve_near_m"]
 
     def step(self, now, state, command):
-        """(why, arm speeds, ask) while the arm must come in; ("hold_arm", None, False) if it must stay in; None: nothing to do."""
+        """(why, arm speeds, ask, rise) while the arm must come in; ("hold_arm", None, ask, False) if it must stay in; None: nothing to do."""
         if len(state.arm_deg) != 3 or not finite(*state.arm_deg, state.hand_force_n):
             return None
         off = [g - q for g, q in zip(ARM_FOLDED, state.arm_deg)]
@@ -158,18 +158,21 @@ class ArmRule:
         if self.why is None and (pressing or self.far_since is not None and now - self.far_since >= self.LATE_S):
             self.why = "arm_pressing" if pressing else "arm_no_valve_near"
             self.times += pressing
+            self.rise_from = now
         if self.why is not None:
+            if pressing:
+                self.rise_from = now
             if is_in and not pressing:
                 self.why = self.press_since = self.far_since = None
             else:
-                return self.why, tuple(max(-self.FAST, min(self.FAST, 3.0 * d)) for d in off), self.times >= c["tries"]
+                return self.why, tuple(max(-self.FAST, min(self.FAST, 3.0 * d)) for d in off), self.times >= c["tries"], now - self.rise_from < self.RISE_S - 1e-9
         if self.times >= c["tries"]:
-            return "hold_arm", None, True
+            return "hold_arm", None, True, False
         if is_in and command is not None and any(abs(a) > 0.1 for a in command.arm_dps):
             y = math.radians(state.yaw_deg)
             tip = state.pos[0] + TOOL_AT[0] * math.cos(y), state.pos[1] + TOOL_AT[0] * math.sin(y)          # where the tip would be
             if self._far(tip):
-                return "hold_arm", None, False
+                return "hold_arm", None, False, False
         return None
 
 
@@ -238,18 +241,19 @@ class SafetyLayer:
         want = rotate(command.vel, state.yaw_deg) if moving else ZERO
 
         limits, near_diver = self._constraints(state, divers)
+        held = ()
         rule = self.arm.step(now, state, command if cmd_ok else None) if self.arm else None
         if rule is not None:
-            why, arm, ask = rule
+            why, arm, ask, rise = rule
             if ask:
                 self._ask("keeps_touching_something")
                 moving = False
             if arm is not None:                 # also while it asks or waits: it must not go on pressing. A STOP was dealt with before
-                vel, reasons = self._filter((0.0, 0.0, self.arm.cfg["back_off_mps"]), limits)
+                vel, reasons = self._filter((0.0, 0.0, self.arm.cfg["back_off_mps"] if rise else 0.0), limits)
                 self._release()
                 return SafeCommand("run", vel=rotate(vel, -state.yaw_deg), arm_dps=ZERO if near_diver else arm, grip=-1.0, wrist_torque_cap_nm=self._cap(), reasons=(why, *reasons))
             if cmd_ok:
-                command = replace(command, arm_dps=ZERO)
+                command, held = replace(command, arm_dps=ZERO), ("arm_held_in",)
         vel, reasons = self._filter(want, limits)
         if moving:
             size = math.sqrt(dot(want, want))
@@ -269,7 +273,7 @@ class SafetyLayer:
             "run", vel=rotate(vel, -state.yaw_deg), turn_dps=0.0 if freeze else clip(command.turn_dps, lim.max_turn_dps),
             arm_dps=ZERO if freeze else tuple(clip(a, lim.max_arm_dps) for a in command.arm_dps),
             wrist_dps=0.0 if freeze else clip(command.wrist_dps, lim.max_arm_dps), grip=clip(command.grip, 1.0),
-            wrist_torque_cap_nm=self._cap(), reasons=tuple(reasons))
+            wrist_torque_cap_nm=self._cap(), reasons=(*reasons, *held))
 
     # ---- limits as "speed in direction n at most m", most important first
     def _constraints(self, state, divers):
