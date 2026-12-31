@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools/hybrid"), str(ROOT / "tools/vast_co
 import hybrid as Hy  # noqa: E402
 
 C, V = Hy.C, Hy.V
-C.APPROVED_USD = None               # the approved check (2026-12-31, at most $0.60) is done: $0.26. A new one needs a new yes. None: nothing can be rented
+C.APPROVED_USD = 0.89               # both checks together: the first one is noted with $0.28 (done), the repeat may cost at most $0.60 (user, 2026-12-31: machine 160124 or 59068). None: nothing can be rented
 C.LABEL = V.LABEL = "subvla-rules"
 C.OUT, C.UP = ROOT / "results/rules_check", ROOT / "results/rules_check/upload"
 HYBRID_JOB = C.job

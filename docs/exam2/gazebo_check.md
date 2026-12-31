@@ -27,3 +27,7 @@
 
 **Seen before the check, in the simple simulator (not a physics pass):** the baseline flew all 20 cases with the rules on. 16 were turned. In 19 cases the rule never acted. In `4251/dev_bli_18` it did: the robot had failed at the valve and reached for a place 0.86 m from the
 valve on the map; without the rule it failed as well. In 63 successful script flights in Gazebo that distance was never above 0.70 m, so the limit of 0.75 m stays. The baseline then tried the same place again until the time was up, without asking.
+
+## Repeat with the repaired rule
+**Written before the run.** User, 2026-12-31: yes, machine 160124 or 59068, at most $0.60. Reason: the first check passed all bars, but with a rule that had a mistake (`docs/results/2026-12-31_gazebo_check_arm_rules.md`). Same 80 flights, **same four bars**.
+Also reported, without a bar: the longest pressure of any part of the robot, because the sensor at the wrist does not feel the body and the forearm. If a bar is missed, `arm_rules` leaves the exam. There is no third check.

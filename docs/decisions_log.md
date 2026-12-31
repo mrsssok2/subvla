@@ -103,3 +103,5 @@ The old exam is used up. Fixes are general and are not matched to its cases; Cla
 Own choices: order on the box is VLA alone, baseline, hybrid, so that the main comparison is complete first if the money runs out; the first exam's files, ledger and results are not touched.
 
 **User, 2026-12-31:** yes to the four bars of `docs/exam2/gazebo_check.md` and to renting machine 59068 (or 160124) for the Gazebo check, at most $0.60. The cases of the second exam exist, their checksums are pushed (470ba5d).
+
+**User, 2026-12-31:** yes to repeating the Gazebo check with the repaired arm rule: machine 160124 or 59068, at most $0.60. Same bars; if one is missed, the rule leaves the exam.
