@@ -105,3 +105,5 @@ Own choices: order on the box is VLA alone, baseline, hybrid, so that the main c
 **User, 2026-12-31:** yes to the four bars of `docs/exam2/gazebo_check.md` and to renting machine 59068 (or 160124) for the Gazebo check, at most $0.60. The cases of the second exam exist, their checksums are pushed (470ba5d).
 
 **User, 2026-12-31:** yes to repeating the Gazebo check with the repaired arm rule: machine 160124 or 59068, at most $0.60. Same bars; if one is missed, the rule leaves the exam.
+
+**User, 2026-12-31:** yes to renting machine 160124 (136748 as backup) for the second held-out exam, at most $2.00, all safety rules as before. Freeze 9642662438d3fe8d.
