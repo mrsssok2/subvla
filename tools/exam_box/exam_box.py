@@ -22,7 +22,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "tools/vast_compare
 import compare as C  # noqa: E402
 
 V, sha = C.V, C.sha
-C.APPROVED_USD = None               # the user's yes for THIS rental, in dollars, with date. None: nothing can be rented
+C.APPROVED_USD = 2.50               # user, 2026-12-31: the held-out exam, at most $2.50, machine 160124 or 136748. Only THIS rental. None: nothing can be rented
 C.LABEL = V.LABEL = "subvla-exam"
 C.OUT, C.UP = ROOT / "results/exam_box", ROOT / "results/exam_box/upload"
 C.DISK, C.MOST_H, C.RESERVE_S, C.IDLE_S = 60, 6, 9000, 1800

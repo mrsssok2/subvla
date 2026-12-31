@@ -89,3 +89,5 @@ in the toy simulator); and the baseline flies the same 20 cases for comparison (
 
 **User, 2026-12-31:** the hybrid demo keeps 1.6 m. The exam with the VLA alone is prepared for a rented box, on a machine like that of the retraining (131 ms answers). Freeze, price and cost are shown first; renting needs a yes.
 Own choices: a machine is refused before the exam begins if answers take over 170 ms (95 %) in a short test; proposal for cases that cannot be graded because the robot ended them early: failed, the strict way (part of the freeze).
+
+**User, 2026-12-31:** exam frozen as 96f054c257da7afa (commit 45f4cfd). Yes to renting machine 160124 (or 136748) for the exam, at most $2.50, all safety rules, box deleted when everything is home.
