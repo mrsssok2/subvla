@@ -6,11 +6,25 @@
 
 An underwater robot (ROV with a small arm) that follows typed or spoken instructions such as "follow the pipeline, find the leak and close the valve". **Simulation only.**
 
+## Tech stack
+| Part | Used here |
+|---|---|
+| Simulator | Gazebo Harmonic (`gz-sim` 8) with the DART physics engine, driven through its Python interface. Tether: TetherDyn 1.2.0 (Rust, changed copy) |
+| Robotics framework | ROS 2 Jazzy: nodes for live runs. The exams call the same code directly, without the nodes |
+| Robot model (VLA: pictures and an instruction in, movements out) | SmolVLA, trained further from `lerobot/smolvla_base` |
+| Training library | LeRobot 0.4.2 |
+| Machine learning | PyTorch 2.7.1 with CUDA 12.6, Hugging Face Transformers 4.57.6 (exam machines) |
+| Training pictures | Unity 6000.7.1f1 for part of the demonstrations, Gazebo's camera for the rest |
+| Speech | Orders read aloud by Piper 1.8.0, understood by Whisper large-v3-turbo (faster-whisper 1.2.1) |
+| Languages | Python (3.12 on the exam machines), C# for Unity, Bash |
+| Cloud GPU | Rented RTX 4090 on Vast.ai, for training and the exams |
+| Containers | Docker: `ros:jazzy-ros-base` on the rented machines for the exams and the retraining, `pytorch/pytorch:2.7.1-cuda12.6-cudnn9-runtime` for the main training |
+| Testing | pytest: 808 offline tests, with a small simulator of our own instead of Gazebo |
+
+## What it should do
 - **Level 1:** instructions in murky water with currents, with a safety layer in plain code (STOP, depth, tether, torque and diver limits).
 - **Level 2:** camera and sonar both feed the model (a VLA: a model that turns pictures and an instruction into movements), so it can work when the camera is nearly blind.
 - **Level 5:** a danger checker predicts each candidate plan for a few seconds and rejects unsafe ones.
-
-Built with ROS 2 Jazzy, Gazebo Harmonic, Unity (training pictures) and SmolVLA.
 
 ## How it works
 
