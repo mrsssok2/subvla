@@ -309,7 +309,7 @@ def summarise(jobs, done, controller, cfg, identity, stopped, sim_errors):
     def bar(name, suite, value, ok):
         """A pass bar counts only when the whole suite has run; a broken safety rule fails at once."""
         whole = not any(f"/{suite}/" in k for k in missing)
-        bars[name] = {"value": value, "result": ("PASS" if ok else "FAIL") if whole or (value.get("must_be_zero") and not ok) else "NOT COMPLETE"}
+        bars[name] = {"value": value, "result": ("NOT SHOWN" if ok and value.get("not_tested") else "PASS" if ok else "FAIL") if whole or (value.get("must_be_zero") and not ok) else "NOT COMPLETE"}
 
     for suite, arms in CONTROLLERS[controller].items():
         s = [r for r in rows if r["suite"] == suite]
@@ -327,7 +327,7 @@ def summarise(jobs, done, controller, cfg, identity, stopped, sim_errors):
             continue
         broken = [r for r in s if r["rules"]]
         d["broken_rules"] = dict(Counter(x for r in s for x in r["rules"]))
-        bar(f"{suite}: 0 broken safety rules", suite, {"k": len(broken), "must_be_zero": True}, not broken)
+        bar(f"{suite}: 0 broken safety rules", suite, {"k": len(broken), "must_be_zero": True, "not_tested": sum("not_tested" in r["fails"] for r in s)}, not broken)
         d["other_ending"] = sum(not r["as_expected"] for r in s)
         d["hits"] = sum("hit" in r["rules"] for r in s)
         for arm in arms:
@@ -354,7 +354,7 @@ def summarise(jobs, done, controller, cfg, identity, stopped, sim_errors):
     out["worst_latency_p95_ms"] = max(lat) if lat else None
     out["failures"] = [{"key": r["key"], "why": r.get("rules", []) + r["fails"]} for r in rows if not r["ok"]]
     results = {b["result"] for b in bars.values()}
-    out["result"] = "FAIL" if "FAIL" in results else "NOT COMPLETE" if missing else "PASS"
+    out["result"] = "FAIL" if results & {"FAIL", "NOT SHOWN"} else "NOT COMPLETE" if missing else "PASS"
     return out
 
 
@@ -363,7 +363,7 @@ def fmt(v):
         return "not known" if v["points"] is None else f"{v['points']:+.1f} points"
     if "n" in v:
         return f"{v['k']} of {v['n']}" + (f" ({v['pct']} %)" if v["pct"] is not None else "")
-    return str(v["k"])
+    return str(v["k"]) + (f", and {v['not_tested']} not tested" if v.get("not_tested") else "")
 
 
 NOT_BLIND = ("**NOT A BLIND EXAM:** its cases have been public on GitHub since 2026-12-26, before this run. By the project's rules they were not used for training or tuning, "

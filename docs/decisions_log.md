@@ -86,3 +86,6 @@ Unchanged: the bar of the first check (8 of 20 valves, no broken rule), and Clau
 **User, 2026-12-31:** the hybrid is built as a labelled demo behind the flag `vla_script_valve` (off): "the VLA flies there, a script turns the valve". Exam: the VLA alone. One short rental later tests hand-over at 1.0 m, 1.0 m
 with fix 1, and 1.6 m on the 20 old valve cases; price first, then ask. Own choice: the distance counts to the place on the map when the valve is not in sight, because the sensors lose it closer than about 1.3 m (measured
 in the toy simulator); and the baseline flies the same 20 cases for comparison (about 5 minutes more).
+
+**User, 2026-12-31:** the hybrid demo keeps 1.6 m. The exam with the VLA alone is prepared for a rented box, on a machine like that of the retraining (131 ms answers). Freeze, price and cost are shown first; renting needs a yes.
+Own choices: a machine is refused before the exam begins if answers take over 170 ms (95 %) in a short test; proposal for cases that cannot be graded because the robot ended them early: failed, the strict way (part of the freeze).

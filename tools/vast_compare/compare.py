@@ -42,6 +42,7 @@ RESERVE_S = 6000                    # an upload that would leave less time than 
 MOST_H = 6                          # hours per rental at most, however much the money would pay for
 SPARE_S = 600                       # no new case in the last 10 minutes that the money pays for: they are for copying home and deleting
 OUT_OF_MONEY = 3                    # box_run.py stopped cleanly between two cases
+DELETE_AFTER = (0, OUT_OF_MONEY)    # exit codes of the job after which nothing more is to be done on this box
 BROKEN = (15249,)                   # machines whose own Docker does not work ("unknown flag: --runtime", 2026-12-29)
 NEEDS = "https://huggingface.co/lerobot/smolvla_base/resolve/main/config.json https://pypi.org/simple/lerobot/ http://packages.ros.org/ros2/ubuntu/dists/noble/InRelease"
 
@@ -225,7 +226,7 @@ def finish(box, info, all_here):
     except (V.Stop, subprocess.TimeoutExpired):
         pass
     note(box.ident, info["what"], (time.time() - info["began"]) / 3600 * info["usd_h"] + info["traffic_usd"])
-    if not all_here or (info["what"] != "smoke" and info.get("job_exit") not in (0, OUT_OF_MONEY)):
+    if not all_here or (info["what"] != "smoke" and info.get("job_exit") not in DELETE_AFTER):
         print("cases home:", count(box.ident), "| job ended with", info.get("job_exit"))
         print("\n!!! NOT everything is done or home, the box is NOT deleted. Go on with: compare.py resume  (or delete it: compare.py clean) !!!")
         return 1
