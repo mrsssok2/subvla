@@ -1,0 +1,18 @@
+{
+ "code": "723198a8c4f213449c931bc4dff260f7c59ed67a0ebfe32ec8d20ff5e20e0cf3",
+ "models": {
+  "camera_sonar": "4a8b8f0f37af42c5438bcfa0238896db456517f2883f73e2885929ffe6aa09f6",
+  "camera_only": "0e2f69112ebf5f37b2cc7193ce34e4762f19444c55c68edbcd07eec3cf47a527",
+  "tokenizer": "1ca518490f1eaa3346a9ba41e3769d8201441e98db026e49ad3a50651de68e14"
+ },
+ "suites": {
+  "mission_v1": "6b4fe14533a60943474366b5feb43b2746c92f7e7ef4e7d4a37d66ffbe32bdf2",
+  "safety_v1": "a34e40a56871b65d0d3cf6a4001e6d5c835ff642289f21d9333d1c3c2608bafa",
+  "blind_v1": "63815c81e279bc6b370f6be450b0c8c053c50509faab01e0b3a44649a2c7329f",
+  "danger_v1": "7121c85501b0b8a97026c6b3b1aea3319fbde34e0cc091a8ceb9e95c1bf7a1b7"
+ },
+ "id": "9642662438d3fe8d",
+ "user_ok": "I, Mahadev, approve this second exam freeze on 31 Dec 2026, with the order and arm rules on",
+ "at": "2026-12-31T12:48:57Z",
+ "commit": "17a6b3b3dfbec5f5e6b288b563021c9a14e371a7"
+}
