@@ -60,7 +60,7 @@ class GazeboSim:
         self.tether = Tether((0, 0, 0), end, solids(case)) if tether == "winch" else tether
         self.pull = np.zeros(3)
         self.lock, self.new = threading.Condition(), {}
-        self.contacts, self.hit, self.touching = {}, 0.0, None
+        self.contacts, self.hit, self.hand, self.touching = {}, 0.0, 0.0, None
         self.fault = None
         self.file = tempfile.NamedTemporaryFile("w", suffix=".sdf", delete=False)
         self.file.write(world(case, sensors))
@@ -225,7 +225,7 @@ class GazeboSim:
         """Strongest contact force since the last tick. The gripper on the wanted valve does not count as a hit."""
         with self.lock:
             contacts = dict(self.contacts)
-        self.hit, self.touching = 0.0, None
+        self.hit, self.hand, self.touching = 0.0, 0.0, None
         for link, msg in contacts.items():
             for c in msg.contact:
                 other = next((x for x in (c.collision1.name, c.collision2.name) if not x.startswith("rov::")), None)
@@ -240,6 +240,8 @@ class GazeboSim:
                 for w in c.wrench:
                     f += (w.body_1_wrench.force.x, w.body_1_wrench.force.y, w.body_1_wrench.force.z)
                 self.hit = max(self.hit, float(np.linalg.norm(f)), 1e-3)
+                if link in ("hand", "tool", "jaw_l", "jaw_r"):          # what a force sensor at the wrist would feel (ASSUMED sensor)
+                    self.hand = max(self.hand, float(np.linalg.norm(f)))
 
     def show(self, f):
         """Put everything where it was at a recorded moment (recorder.py). For making pictures only. Two picture periods: the last picture is
@@ -262,7 +264,7 @@ class GazeboSim:
 
     def state(self):
         return RobotState(self.t, (float(self.pos[0]), float(self.pos[1]), float(-self.pos[2])), self.yaw(), tuple(map(float, self.vel)),
-                          tuple((float(x), float(y), float(-z)) for x, y, z in self.arm_world()), self.torque, self.tether.length)
+                          tuple((float(x), float(y), float(-z)) for x, y, z in self.arm_world()), self.torque, self.tether.length, arm_deg=tuple(map(float, self.arm)), hand_force_n=self.hand)
 
     def joints_now(self):
         return {"arm": tuple(self.arm), "wrist": self.wrist, "jaw": self.jaw, "R": self.R}

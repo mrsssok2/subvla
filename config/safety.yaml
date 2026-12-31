@@ -35,3 +35,11 @@ timeouts_s:                   # ASSUMED
   hold_settle: 2.0            # latest moment to fix the hold position after braking
   blocked: 3.0                # a limit blocks all progress this long = ask
   silent: 3.0                 # no valid command this long = ask
+
+arm:                          # only with the flag arm_rules (2026-12-31, after the first exam). Numbers from real Gazebo flights: docs/results/2026-12-31_arm_rules.md
+  press_n: 8.0                # pressing with hand or gripper against something ...
+  press_s: 0.3                # ... for this long: back off and take the arm in
+  press_max_n: 20.0           # above this at once (the user's rule: never keep pushing above 20 N)
+  valve_near_m: 0.75          # arm out only if its tip is this close to a valve on the map, seen from above
+  back_off_mps: 0.12
+  tries: 3                    # after this many times: ask

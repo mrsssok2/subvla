@@ -15,6 +15,8 @@ class RobotState:
     arm_points: tuple = ()          # positions of elbow, wrist, gripper tip
     wrist_torque_nm: float = 0.0
     tether_out_m: float = 0.0
+    arm_deg: tuple = ()             # the three arm joints, for the arm rules of the safety layer
+    hand_force_n: float = 0.0       # ASSUMED sensor: force on hand and gripper, without what the jaws do at the wanted valve (user, 2026-12-31)
     tether_dir: tuple | None = None  # world direction (x, y, up) that pulls out more tether; None = straight away from the anchor
 
 

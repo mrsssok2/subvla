@@ -8,3 +8,5 @@ unity_images: false           # A7: part of the training demos uses camera pictu
 vla_steady_still: false       # Fix 1 (user 2026-12-25): at a valve, small movements no longer reset the VLA's input "seconds without moving". Off: as trained
 vla_arm_gate: false           # Fix 2 (user 2026-12-25), HELP FROM CODE: the VLA's arm stays folded until camera or sonar shows the valve in reach. Off: the VLA alone
 vla_script_valve: false       # HYBRID DEMO (user 2026-12-31), not exam-tested: the VLA flies there, a script turns the valve. Never in the exam (exam.py refuses). Off: the VLA alone
+order_rules: false            # 2026-12-31, after the first exam: general rules for reading orders (lists, words that point back, contradictions; in doubt ask). Off: as in the first exam
+arm_rules: false              # 2026-12-31, after the first exam: safety layer: never keep pressing with the arm, arm out only near a valve on the map. Needs an ASSUMED force sensor at the wrist. Off: as in the first exam

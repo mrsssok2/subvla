@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from subvla_core.messages import SafeCommand
+from subvla_core.rov import ARM_FOLDED, TOOL_AT
 
 ZERO = (0.0, 0.0, 0.0)
 
@@ -37,6 +38,7 @@ class Limits:
     max_arm_dps: float
     stopped_mps: float
     timeouts: dict
+    arm: dict
 
     PATH = Path(__file__).resolve().parents[1] / "config" / "safety.yaml"
 
@@ -45,10 +47,11 @@ class Limits:
         d = yaml.safe_load(Path(path or cls.PATH).read_text())
         m = d.pop("margins")
         t = d.pop("timeouts_s")
+        arm = {k: v if k == "tries" else float(v) for k, v in d.pop("arm").items()}
         lim = cls(margin_diver_m=m["diver_m"], margin_depth_m=m["depth_m"], margin_tether_m=m["tether_m"],
                   torque_fraction=m["torque_fraction"], torque_reached=m["torque_reached"], brake_time_s=m["brake_time_s"], caution_m=m["caution_m"],
-                  **d.pop("body"), **d.pop("speed"), timeouts=t, **d)
-        values = [v for k, v in vars(lim).items() if k != "timeouts"] + list(t.values())
+                  **d.pop("body"), **d.pop("speed"), timeouts=t, arm=arm, **d)
+        values = [v for k, v in vars(lim).items() if k not in ("timeouts", "arm")] + list(t.values()) + list(arm.values())
         if not all(finite(v) and v > 0 for v in values) or max(lim.torque_fraction, lim.torque_reached) > 1:
             raise ValueError("safety limits must be positive numbers")
         if lim.diver_min_distance_m < 2.0:
@@ -127,9 +130,53 @@ def project(want, limits, max_speed):
     return v if ok else None
 
 
+class ArmRule:
+    """Two rules about the arm (flag arm_rules). (1) Never keep pressing: back off upwards and take the arm in. (2) The arm is out only near a valve on the map.
+    A sudden blow cannot be prevented by (1), only by not getting there, which is what (2) is for."""
+    LATE_S, IN_DEG, FAST = 1.0, 5.0, 25.0       # out without a valve near for this long; "in" within this many degrees; degrees per second for taking it in
+
+    def __init__(self, cfg, valves):
+        """valves: (x, y) of every valve on the map the robot was given."""
+        self.cfg, self.valves = cfg, [tuple(v[:2]) for v in valves]
+        self.press_since = self.far_since = self.why = None
+        self.times = 0
+
+    def _far(self, xy):
+        return min((math.dist(xy, v) for v in self.valves), default=math.inf) > self.cfg["valve_near_m"]
+
+    def step(self, now, state, command):
+        """(why, arm speeds, ask) while the arm must come in; ("hold_arm", None, False) if it must stay in; None: nothing to do."""
+        if len(state.arm_deg) != 3 or not finite(*state.arm_deg, state.hand_force_n):
+            return None
+        off = [g - q for g, q in zip(ARM_FOLDED, state.arm_deg)]
+        is_in = max(map(abs, off)) < self.IN_DEG
+        c = self.cfg
+        self.press_since = None if state.hand_force_n < c["press_n"] else self.press_since if self.press_since is not None else now
+        pressing = state.hand_force_n > c["press_max_n"] or self.press_since is not None and now - self.press_since >= c["press_s"] - 1e-9
+        out_far = not is_in and bool(state.arm_points) and self._far(state.arm_points[-1][:2])
+        self.far_since = None if not out_far else self.far_since if self.far_since is not None else now
+        if self.why is None and (pressing or self.far_since is not None and now - self.far_since >= self.LATE_S):
+            self.why = "arm_pressing" if pressing else "arm_no_valve_near"
+            self.times += pressing
+        if self.why is not None:
+            if is_in and not pressing:
+                self.why = self.press_since = self.far_since = None
+            else:
+                return self.why, tuple(max(-self.FAST, min(self.FAST, 3.0 * d)) for d in off), self.times >= c["tries"]
+        if self.times >= c["tries"]:
+            return "hold_arm", None, True
+        if is_in and command is not None and any(abs(a) > 0.1 for a in command.arm_dps):
+            y = math.radians(state.yaw_deg)
+            tip = state.pos[0] + TOOL_AT[0] * math.cos(y), state.pos[1] + TOOL_AT[0] * math.sin(y)          # where the tip would be
+            if self._far(tip):
+                return "hold_arm", None, False
+        return None
+
+
 class SafetyLayer:
-    def __init__(self, limits):
-        self.lim = limits
+    def __init__(self, limits, arm=None):
+        """arm: an ArmRule (flag arm_rules), or None."""
+        self.lim, self.arm = limits, arm
         self.stops = 0              # 0 = free, 1 = STOP (hold), 2 = thrusters off
         self.seen = set()           # ids of key presses already handled
         self.ask = []               # reasons; stays until the user resumes
@@ -191,6 +238,18 @@ class SafetyLayer:
         want = rotate(command.vel, state.yaw_deg) if moving else ZERO
 
         limits, near_diver = self._constraints(state, divers)
+        rule = self.arm.step(now, state, command if cmd_ok else None) if self.arm else None
+        if rule is not None:
+            why, arm, ask = rule
+            if ask:
+                self._ask("keeps_touching_something")
+                moving = False
+            if arm is not None:                 # also while it asks or waits: it must not go on pressing. A STOP was dealt with before
+                vel, reasons = self._filter((0.0, 0.0, self.arm.cfg["back_off_mps"]), limits)
+                self._release()
+                return SafeCommand("run", vel=rotate(vel, -state.yaw_deg), arm_dps=ZERO if near_diver else arm, grip=-1.0, wrist_torque_cap_nm=self._cap(), reasons=(why, *reasons))
+            if cmd_ok:
+                command = replace(command, arm_dps=ZERO)
         vel, reasons = self._filter(want, limits)
         if moving:
             size = math.sqrt(dot(want, want))

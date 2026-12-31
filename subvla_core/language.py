@@ -7,6 +7,7 @@ import math
 import re
 from dataclasses import dataclass
 
+from subvla_core.flags import flag
 from subvla_core.heldout_check import pt_seg, segs
 
 NUMBERS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine".split())}
@@ -73,6 +74,9 @@ ING = r"\b(following|tracking|tracing|closing|shutting|finding|locating|inspecti
 
 def parse(text, site_map):
     """site_map: as in exam.robot_view: pipelines and parts."""
+    if flag("order_rules"):
+        from subvla_core import orders
+        return orders.parse(text, site_map)
     pipes = {p["name"] for p in site_map["pipelines"]}
     valves = {n for n, q in site_map["parts"].items() if q["type"] == "valve"}
     t = normal(text)

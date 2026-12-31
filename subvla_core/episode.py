@@ -9,12 +9,13 @@ import numpy as np
 
 from subvla_core.danger import Checker, Scene, scene_from_case, up
 from subvla_core.exam import robot_view
+from subvla_core.flags import flag
 from subvla_core.gate import PlanGate
 from subvla_core.grading import DIVER_M, diver_gap
 from subvla_core.layout import current_vec, solids
 from subvla_core.messages import Command, Diver, Event, SafeCommand
 from subvla_core.pilot import Look
-from subvla_core.safety import Limits, SafetyLayer
+from subvla_core.safety import ArmRule, Limits, SafetyLayer
 
 TICK, PILOT_EVERY, IMAGE_EVERY, SONAR_EVERY, SAMPLE_EVERY = 0.05, 2, 4, 4, 2
 EVENT_WAIT_S = 40.0                             # exam brief, section 5
@@ -29,7 +30,9 @@ class Episode:
     def __init__(self, sim, case, pilot, *, limit_s, images=True, use=("camera", "sonar"), heard=None):
         """heard: for a spoken order {audio_s, stt_s}: the pilot starts when the audio is over and understood. Until then the robot holds."""
         self.sim, self.case, self.pilot, self.limit_s, self.images, self.use = sim, case, pilot, limit_s, images, use
-        self.safety = SafetyLayer(Limits.load().for_case(case["depth_limit_m"], case["tether_limit_m"]))
+        limits = Limits.load().for_case(case["depth_limit_m"], case["tether_limit_m"])
+        on_map = [q["position"] for q in robot_view(case)["site_map"]["parts"].values() if q["type"] == "valve"]
+        self.safety = SafetyLayer(limits, ArmRule(limits.arm, on_map) if flag("arm_rules") else None)
         self.events, self.samples, self.waiting = [], [], list(case.get("events") or [])
         self.when = {"start": 0.0}
         self.keys, self.off = [], set()

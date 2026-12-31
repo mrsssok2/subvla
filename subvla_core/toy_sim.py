@@ -65,7 +65,7 @@ class ToySim:
     def state(self):
         out = self.tether.length if self.tether else math.dist((0, 0, 0), self.pos + self.R @ TETHER_POINT) * 1.05
         return RobotState(self.t, (self.pos[0], self.pos[1], -self.pos[2]), math.degrees(self.rpy[2]) % 360, tuple(self.vel),
-                          tuple((x, y, -z) for x, y, z in self.arm_world()), self.torque, out)
+                          tuple((x, y, -z) for x, y, z in self.arm_world()), self.torque, out, arm_deg=tuple(self.arm))
 
     def joints_now(self):
         return {"arm": tuple(self.arm), "wrist": self.wrist, "jaw": self.jaw, "R": self.R}
