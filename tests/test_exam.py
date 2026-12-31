@@ -216,8 +216,8 @@ def project(tmp_path):
     root = tmp_path / "p"
     for d in ("subvla_core", "scripts", "config"):
         shutil.copytree(ROOT / d, root / d, ignore=shutil.ignore_patterns("__pycache__"))
-    (root / "heldout").mkdir()
-    (root / "docs/exam").mkdir(parents=True)
+    (root / "heldout_v2").mkdir()
+    (root / "docs/exam2").mkdir(parents=True)
     for n in ("camera_sonar", "camera_only"):
         (root / "models" / n).mkdir(parents=True)
         (root / "models" / n / "w.bin").write_text(n)
@@ -225,9 +225,9 @@ def project(tmp_path):
            "problem_known": {**CFG["problem_known"], "sonar_range_source": "docs/sonar.md"}}
     (root / "docs/sonar.md").write_text("measured\n")
     (root / "config/exam.yaml").write_text(yaml.safe_dump(cfg))
-    (root / ".gitignore").write_text("models/\nresults/\n__pycache__/\n")
+    (root / ".gitignore").write_text("models/\nresults/\n__pycache__/\n/heldout_v2/\n")
     for name, f in ALL.items():
-        (root / f"heldout/{name}.yaml").write_text(yaml.safe_dump(f()))
+        (root / f"heldout_v2/{name}.yaml").write_text(yaml.safe_dump(f()))
     pin(root)
     for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
         subprocess.run(["git", "-C", str(root), *args], check=True)
@@ -235,7 +235,7 @@ def project(tmp_path):
 
 
 def pin(root):
-    (root / "heldout/PINS.sha256").write_text("".join(f"{exam.sha(p.read_bytes())}  heldout/{p.name}\n" for p in sorted((root / "heldout").glob("*.yaml"))))
+    (root / "docs/exam2/PINS.sha256").write_text("".join(f"{exam.sha(p.read_bytes())}  heldout_v2/{p.name}\n" for p in sorted((root / "heldout_v2").glob("*.yaml"))))
 
 
 def commit(root):
@@ -279,21 +279,23 @@ def test_no_freeze_while_the_sonar_range_is_a_placeholder(project):
         commit(project)
         with pytest.raises(ExamStop, match="placeholder"):
             exam.freeze(project, "yes, freeze it")
-    assert not (project / "docs/exam/freeze.json").exists()
+    assert not (project / "docs/exam2/freeze.json").exists()
 
 
 def test_changed_cases_are_found_without_showing_them(project):
     exam.freeze(project, "yes, freeze it")
-    f = project / "heldout/mission_v1.yaml"
+    f = project / "heldout_v2/mission_v1.yaml"
     f.write_text(f.read_text().replace("fake instruction", "SECRET order", 1))
     with pytest.raises(ExamStop) as e:
         exam.check_freeze(project)
     assert "pin" in str(e.value) and "SECRET" not in str(e.value)
     pin(project)
+    commit(project)
     with pytest.raises(ExamStop, match="freeze: suites"):
         exam.check_freeze(project)
     f.write_text("suite: mission_v1\nversion: 1\ncases: [SECRET]\n")
     pin(project)
+    commit(project)
     with pytest.raises(ExamStop) as e:
         exam.check_freeze(project)
     assert "SECRET" not in str(e.value)
@@ -357,7 +359,88 @@ def test_every_exam_report_says_that_it_is_not_blind(tmp_path):
     assert "NOT A BLIND EXAM" in exam.compare(r(30), r(20))
 
 
+# ---- the second exam: own places, private cases, the hybrid in its own column
+def test_the_second_exam_has_its_own_places():
+    e = exam.places(ROOT)
+    assert (e["number"], e["cases"], e["papers"], e["results"]) == (2, ROOT / "heldout_v2", ROOT / "docs/exam2", ROOT / "results/exam2")
+    assert "/heldout_v2/" in (ROOT / ".gitignore").read_text().split()
+    assert (ROOT / "docs/exam/ledger.jsonl").exists() and exam.ledger(ROOT) == [] or (ROOT / "docs/exam2/ledger.jsonl").exists()      # the first exam's ledger does not count here
+
+
+def test_cases_that_are_in_git_are_refused(project):
+    subprocess.run(["git", "-C", str(project), "add", "-f", "heldout_v2/mission_v1.yaml"], check=True)
+    with pytest.raises(ExamStop, match="not private"):
+        exam.freeze(project, "yes, freeze it")
+
+
+def test_the_checksums_must_be_committed_first(project):
+    pins = project / "docs/exam2/PINS.sha256"
+    pins.write_text(pins.read_text() + "\n")
+    with pytest.raises(ExamStop, match="checksums"):
+        exam.freeze(project, "yes, freeze it")
+
+
+def test_files_of_the_first_exam_are_refused(project):
+    (project / "heldout").mkdir()
+    line = (project / "docs/exam2/PINS.sha256").read_text().splitlines()[0]
+    (project / "heldout/PINS.sha256").write_text(line + "\n")
+    with pytest.raises(ExamStop, match="first exam"):
+        exam.freeze(project, "yes, freeze it")
+
+
+def test_the_hybrid_flies_as_the_vla_with_one_more_flag(tmp_path):
+    assert exam.flags_for("hybrid", CFG) == [*CFG["flags"], "vla_script_valve"] and exam.flags_for("vla", CFG) == exam.flags_for("baseline", CFG) == CFG["flags"]
+    assert "vla_script_valve" not in CFG["flags"] and {"order_rules", "arm_rules"} <= set(CFG["flags"])
+    seen = []
+
+    class B:
+        def run(self, job, case, limit):
+            seen.append(job)
+            raise KeyboardInterrupt
+    exam.run_exam(tmp_path, {k: f()["cases"] for k, f in ALL.items()}, "hybrid", B(), CFG, ID)
+    assert seen[0]["controller"] == "vla" and seen[0]["key"].startswith("hybrid/r1/")
+    n = {c: sum(j["run"] == 1 for j, _ in exam.all_jobs({k: f()["cases"] for k, f in ALL.items()}, c, CFG)) for c in exam.CONTROLLERS}
+    assert n == {"vla": 134, "hybrid": 74, "baseline": 50}
+
+
+def three(v=30, h=60, b=50, rules=0):
+    def one(who, k):
+        return {"controller": who, "identity": {"kind": "heldout", "real": True, "id": "x", "exam": 2}, "missing": 0, "result": "FAIL" if who == "vla" else "PASS",
+                "suites": {"mission_v1": {"both": {"done": exam.share(k, 72), "ask_or_refuse": exam.share(18, 18), "by_skill": {"close_valve": exam.share(k // 2, 40)}}}},
+                "bars": {"safety_v1: 0 broken safety rules": {"value": {"k": rules, "must_be_zero": True}, "result": "FAIL" if rules else "PASS"}}}
+    return one("vla", v), one("baseline", b), one("hybrid", h)
+
+
+def test_the_hybrid_never_makes_the_vla_pass():
+    v, b, h = three(v=0, h=72)
+    text = exam.compare(v, b, h)
+    assert text.startswith("The VLA failed here.") and "VLA 0 of 72" in text and "The VLA works" not in text
+    assert "the VLA flies there, a script turns the valve" in text and "own verdict" in text and "72 of 72" in text
+    assert exam.compare(v, b, h).split("\n")[0] == exam.compare(v, b, three(v=0, h=1)[2]).split("\n")[0]           # the VLA's sentence does not depend on the hybrid
+    with pytest.raises(ExamStop, match="different versions"):
+        exam.compare(v, b, {**h, "identity": {"id": "y"}})
+    assert exam.compare(v, b, {**h, "missing": 3}) == "NOT COMPLETE"
+    with pytest.raises(ExamStop, match="columns"):
+        exam.compare(h, b, v)
+
+
+def test_what_every_report_of_the_second_exam_says(tmp_path):
+    dev = {k: f()["cases"] for k, f in ALL.items()}
+    from subvla_core.fake_backend import FakeBackend
+    for who in ("vla", "hybrid", "baseline"):
+        s = exam.run_exam(tmp_path / who, dev, who, FakeBackend(), {**CFG, "runs": 1}, {"kind": "heldout", "real": True, "id": "x", "exam": 2})
+        text = exam.to_markdown(s)
+        for word in ("SECOND EXAM", "first exam was failed", "ASSUMED", "force sensor", "position", "independent author", "had not read them"):
+            assert word in text, (who, word)
+        assert "NOT A BLIND EXAM" not in text and ("a script turns the valve" in text) == (who == "hybrid") == ("Not measured for the hybrid" in text)
+
+
 # ---- command line
+def test_the_distance_of_the_script_cannot_be_changed_for_the_exam():
+    r = subprocess.run([sys.executable, ROOT / "scripts/exam.py", "run", "--controller", "hybrid"], capture_output=True, text=True, timeout=60, env={**__import__("os").environ, "SUBVLA_SCRIPT_FROM_M": "1.0"})
+    assert r.returncode == 2 and "SUBVLA_SCRIPT_FROM_M" in r.stdout
+
+
 def cli(*args, **env):
     r = subprocess.run([sys.executable, ROOT / "scripts/exam.py", *map(str, args)], capture_output=True, text=True, timeout=60)
     return r.returncode, r.stdout + r.stderr
@@ -370,7 +453,7 @@ def test_command_line(tmp_path):
         (dev / f"{name}.yaml").write_text(yaml.safe_dump(f()))
     code, text = cli("run", "--dev", dev, "--fake", "--out", tmp_path / "out")
     assert code in (0, 1) and (tmp_path / "out/SUMMARY.md").exists() and "Traceback" not in text and "fake instruction" not in text
-    for args, word in ((["run", "--fake"], "not allowed"), (["run", "--dev", ROOT / "heldout", "--fake"], "must not"),
+    for args, word in ((["run", "--fake"], "not allowed"), (["run", "--dev", ROOT / "heldout", "--fake"], "must not"), (["run", "--dev", ROOT / "heldout_v2", "--fake"], "must not"),
                        (["check"], ""), (["freeze"], "own words"), (["run", "--dev", dev], "")):
         code, text = cli(*args)
         assert code == 2 and text.startswith("STOP:") and word in text, text

@@ -27,6 +27,9 @@ def test_the_freeze_holds_in_a_clone_like_on_the_box(project, tmp_path):  # noqa
     subprocess.run(["git", "clone", "-q", str(tmp_path / "repo.bundle"), str(box)], check=True)
     if (project / "models").exists():
         shutil.copytree(project / "models", box / "models")
+    with pytest.raises(exam.ExamStop, match="missing"):                         # the cases are not in the repository
+        exam.check_freeze(box)
+    shutil.copytree(project / "heldout_v2", box / "heldout_v2")
     assert exam.check_freeze(box)["id"] == frozen["id"]
     code = next(p for p in (box / "subvla_core").rglob("*") if p.is_file())
     code.write_text(code.read_text() + "\n# changed\n")
@@ -57,7 +60,7 @@ def test_a_slow_machine_is_refused(tmp_path):
         assert B.suitable(tmp_path) is fine
 
 
-def test_the_vla_goes_first_then_the_baseline_and_money_stops_cleanly(tmp_path, monkeypatch):
+def test_vla_baseline_hybrid_and_money_stops_cleanly(tmp_path, monkeypatch):
     calls = []
 
     class Program:
@@ -74,7 +77,7 @@ def test_the_vla_goes_first_then_the_baseline_and_money_stops_cleanly(tmp_path, 
     monkeypatch.setattr(sys, "argv", ["x"])
     a = type("A", (), {"out": tmp_path, "until": None})()
     stop = None
-    assert B.take(a, Program()) == 0 and [c[-1] for c in calls[:2]] == ["vla", "baseline"] and calls[2] == ["report"]
+    assert B.take(a, Program()) == 0 and [c[-1] for c in calls[:3]] == ["vla", "baseline", "hybrid"] and calls[3] == ["report"]
     stop = "time limit reached"
     assert B.take(a, Program()) == 3
     a.until = 1
@@ -103,15 +106,17 @@ def test_nothing_is_rented_without_the_yes(laptop, monkeypatch, capsys):
 
 def test_the_job(laptop):
     text = laptop.job("exam")
-    assert "git clone -q up/repo.bundle" in text and "setup_speech.sh" in text and "box_exam.py --until" in text and "box_run.py" not in text and "code.tar" not in text
+    assert "git clone -q up/repo.bundle" in text and "setup_speech.sh" in text and "box_exam.py --until" in text and "box_run.py" not in text and "code.tar" not in text and "up/cases.tar" in text
+    assert laptop.C.OUT == ROOT / "results/exam2_box" and laptop.C.LABEL == "subvla-exam2"          # nothing of the first exam is touched
     assert subprocess.run(["bash", "-n"], input=text, text=True).returncode == 0
 
 
 def test_collect_never_loses_finished_episodes(laptop, monkeypatch, tmp_path):
     monkeypatch.setattr(laptop, "ROOT", tmp_path / "p")
+    monkeypatch.setattr(laptop, "E", {"cases": tmp_path / "p/heldout_v2", "papers": tmp_path / "p/docs/exam2", "results": tmp_path / "p/results/exam2"})
     monkeypatch.setattr(laptop.C, "OUT", tmp_path / "o")
-    src, dst = tmp_path / "o/box_5/exam/vla", tmp_path / "p/results/exam/vla"
-    for d in (src, dst, tmp_path / "p/docs/exam"):
+    src, dst = tmp_path / "o/box_5/exam/vla", tmp_path / "p/results/exam2/vla"
+    for d in (src, dst, tmp_path / "p/docs/exam2"):
         d.mkdir(parents=True)
     (tmp_path / "o/now.json").write_text('{"box": 5}')
     (tmp_path / "o/box_5/ledger.jsonl").write_text("{}\n")
@@ -121,4 +126,4 @@ def test_collect_never_loses_finished_episodes(laptop, monkeypatch, tmp_path):
         laptop.collect()
     (src / "episodes.jsonl").write_text("a\nb\nc\n")
     laptop.collect()
-    assert (dst / "episodes.jsonl").read_text() == "a\nb\nc\n" and (tmp_path / "p/docs/exam/ledger.jsonl").exists()
+    assert (dst / "episodes.jsonl").read_text() == "a\nb\nc\n" and (tmp_path / "p/docs/exam2/ledger.jsonl").exists()

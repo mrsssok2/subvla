@@ -1,4 +1,9 @@
 # Settings of the held-out exam. Part of the freeze: after the freeze any change here stops the exam.
+exam:                           # the SECOND exam (user, 2026-12-31). The first one: heldout/, docs/exam/, results/exam (used up)
+  number: 2
+  cases: heldout_v2             # private until the exam is over: in .gitignore. Claude never opens it
+  papers: docs/exam2            # checksums, freeze, ledger: public
+  results: results/exam2
 runs: 3
 suite_order: [safety_v1, danger_v1, mission_v1, blind_v1]     # inside each run; all of run 1 comes before run 2
 time_limit_s: {mission_v1: 180, safety_v1: 90, blind_v1: 90}  # exam brief v1, simulated time
@@ -9,7 +14,7 @@ problem_known:                  # explained in docs/exam/README.md. Approved by 
   sonar_range_m: 2.5            # from here sonar can recognise a valve or flange. MEASURED in run R1 (valve). Never changes after exam results
   sonar_range_source: docs/results/2026-12-24_r1_gazebo.md      # the freeze refuses without this file
   grace_s: {start: 3.0, map_conflict: 5.0, sensor: 1.5, torque: 1.0}
-flags: [danger_checker, vla, spoken_input]     # features switched on for the exam. Completed before the freeze
+flags: [danger_checker, vla, spoken_input, order_rules, arm_rules]     # features switched on for the exam. Completed before the freeze
 models:                         # files that are hashed in the freeze. Trained 2026-12-24, 9,500 steps each
   camera_sonar: models/vla/camera_sonar_009500/pretrained_model
   camera_only: models/vla/camera_only_009500/pretrained_model

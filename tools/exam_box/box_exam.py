@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""On the rented box: the held-out exam, 3 runs, VLA alone, then the scripted baseline. Prints ids, scores and rule names only.
+"""On the rented box: the held-out exam, 3 runs each: VLA alone, scripted baseline, hybrid. Prints ids, scores and rule names only.
 
 It is scripts/exam.py, unchanged, with its freeze check and ledger. Only the simulator's connection is another one (no Docker inside a rented box), and speech runs as a plain program.
 Before the first exam case: (1) unchanged since the freeze? (2) answers fast enough on this machine? (3) one spoken DEVELOPMENT case works. If not: stop, the exam stays unused.
@@ -55,7 +55,8 @@ def place(out):
     """Results and ledger go where the laptop copies them from."""
     (out / "exam").mkdir(parents=True, exist_ok=True)
     (ROOT / "results").mkdir(exist_ok=True)
-    for link, to in ((ROOT / "results/exam", out / "exam"), (ROOT / "docs/exam/ledger.jsonl", out / "ledger.jsonl")):
+    e = exam.places(ROOT)
+    for link, to in ((e["results"], out / "exam"), (e["papers"] / "ledger.jsonl", out / "ledger.jsonl")):
         if not link.is_symlink():
             if link.exists():
                 raise SystemExit(f"{link.name} is already there")
@@ -107,7 +108,7 @@ def main():
 
 
 def take(a, program):
-    for who in ("vla", "baseline"):
+    for who in ("vla", "baseline", "hybrid"):
         left = (a.until - time.time()) / 3600 if a.until else 100
         if left <= 0:
             return 3

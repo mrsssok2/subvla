@@ -79,12 +79,13 @@ def main():
     owner = os.environ.get("GPU_LOCK_OWNER_PID", "")
     if a.sim == "gazebo" and not (owner.isdigit() and Path(f"/proc/{owner}").exists()):
         sys.exit("the machine lock is not held: scripts/run_dev.sh")
-    if (ROOT / "heldout").resolve() in [a.suites.resolve(), *a.suites.resolve().parents]:
-        sys.exit("not with heldout/")
+    if exam.is_exam_folder(ROOT, a.suites):
+        sys.exit("not with exam cases")
     if not a.suites.exists():
         import dev_suites
         dev_suites.make(a.suites, 1)
     cfg = {**yaml.safe_load((ROOT / "config/exam.yaml").read_text()), "runs": 1}
+    more = [*exam.MORE_FLAGS.get(a.controller, ()), *more]
     cfg["flags"] = [*cfg["flags"], *more]
     top = a.out or ROOT / f"results/dev/{a.controller}{'' if a.sim == 'gazebo' else '_' + a.sim}"
     suites = exam.load_suites(a.suites)
@@ -93,7 +94,7 @@ def main():
     os.environ["SUBVLA_FLAGS"] = ",".join(cfg["flags"])
     top.mkdir(parents=True, exist_ok=True)
     save = lambda d: ((top / "dev_summary.json").write_text(json.dumps(d, indent=1)), (top / "DEV_SUMMARY.md").write_text(markdown(d, a.sim) if "suites" in d else f"# Development rehearsal: STOPPED\n\n{d['stopped']}\n"))
-    if a.controller == "vla" and a.sim != "fake" and not all(cfg["models"].values()):
+    if a.controller in ("vla", "hybrid") and a.sim != "fake" and not all(cfg["models"].values()):
         save({"ok": False, "stopped": "no trained model is set in config/exam.yaml"})
         sys.exit("STOP: no trained model is set in config/exam.yaml")
     b = backend(a.sim, out / "raw")

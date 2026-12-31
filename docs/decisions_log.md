@@ -98,3 +98,6 @@ Own choices: a machine is refused before the exam begins if answers take over 17
 that knows only the brief, private until the exam is over; (2) a force sensor at the robot's wrist may be added, **named as an ASSUMPTION in every report**; (3) **named rule change:** the hybrid takes the new exam, with its own
 column and verdict ("the VLA flies there, a script turns the valve"), and can never make the VLA alone pass; (4) steps 1 (general fixes, tests first, flags off) and 2 (why no grasp, offline) may start.
 The old exam is used up. Fixes are general and are not matched to its cases; Claude still does not open `heldout/`.
+
+**User, 2026-12-31:** the second retraining is skipped (step 3). The new exam may be prepared (free). Still open: the Gazebo check of the fixes and every rental need their own yes to a price.
+Own choices: order on the box is VLA alone, baseline, hybrid, so that the main comparison is complete first if the money runs out; the first exam's files, ledger and results are not touched.

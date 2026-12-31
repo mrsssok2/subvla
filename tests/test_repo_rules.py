@@ -62,3 +62,14 @@ def test_exam_files_match_their_pins():
     files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / "heldout").glob("*.yaml")}
     changed = [n for n in listed if files.get(n) != listed[n]]
     assert not changed, "pinned exam files are missing or changed"
+
+
+def test_the_private_cases_are_not_in_git():
+    """Names and hashes only. The new cases stay on the user's laptop until the exam is over."""
+    import subprocess
+    assert not subprocess.run(["git", "-C", str(ROOT), "ls-files", "--", "heldout_v2"], capture_output=True, text=True, check=True).stdout
+    pins = ROOT / "docs/exam2/PINS.sha256"
+    if pins.exists() and (ROOT / "heldout_v2").exists():
+        listed = {Path(n.lstrip("*")).name: d for d, n in (x.split(maxsplit=1) for x in pins.read_text().splitlines() if x.strip())}
+        files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / "heldout_v2").glob("*.yaml")}
+        assert files == listed, "private exam files are missing or changed"

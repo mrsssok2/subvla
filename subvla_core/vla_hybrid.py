@@ -3,7 +3,7 @@
 As soon as the robot is within `from_m` of the valve, the baseline's own program does the rest: approach, arm, grasp, turn, check. The distance counts to the valve that camera or sonar
 show, otherwise to its place on the map: closer than about 1.3 m the sonar looks over the valve, and in murky water the camera hardly shows it. A valve that is not in sight is looked for first, as the
 baseline does it (from 1.6 m before its place, from both sides), and if it is not there the script asks. Same knowledge as the baseline: map, camera, sonar. Never the simulator's truth. Every result must say that the valve was turned by a script.
-The exam is the VLA alone: exam.py refuses to freeze with this flag.
+In the second exam it is a third controller with its own verdict (user, 2026-12-31). exam.py refuses to switch it on for the VLA alone.
 """
 import math
 import os

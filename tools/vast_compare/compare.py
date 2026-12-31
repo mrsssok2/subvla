@@ -76,7 +76,7 @@ def pack():
     files = ["code.tar", "suites.tar", "tokenizer.tar", *(f"{m}.tar" for m in MODELS)]
     for f in files:
         with tarfile.open(UP / f) as t:
-            if bad := [n for n in t.getnames() if "heldout/" in n or n.endswith("heldout") or "api_key" in n]:
+            if bad := [n for n in t.getnames() if "heldout/" in n or "heldout_v2" in n or n.endswith("heldout") or "api_key" in n]:
                 raise V.Stop(f"must not be uploaded: {bad[:3]}")
     (UP / "MANIFEST.json").write_text(json.dumps({"files": {f: sha(UP / f) for f in files}, "models": {m: sha(ROOT / f"models/vla/{m}/pretrained_model/model.safetensors") for m in MODELS}}, indent=1))
     print({f: f"{(UP / f).stat().st_size / 1e6:.1f} MB" for f in files}, "| spoken orders:", len(heard))

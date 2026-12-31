@@ -28,7 +28,7 @@ class GazeboFault(Exception):
 
 def container_args(name, out, gpu=True):
     return ["docker", "run", "-d", "--rm", "--init", "--name", name, "--network", "none", "--memory", "5g", "--label", "project=subvla",
-            *(GPU if gpu else []), "-v", f"{ROOT}:/repo:ro", "--mount", "type=tmpfs,destination=/repo/heldout", "-v", f"{out}:/out",
+            *(GPU if gpu else []), "-v", f"{ROOT}:/repo:ro", *hidden(), "-v", f"{out}:/out",
             "-e", "GZ_IP=127.0.0.1", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "OMP_NUM_THREADS=1", "-w", "/repo", "--entrypoint", "sleep", IMAGE, "infinity"]
 
 
@@ -36,9 +36,14 @@ def server_args(name, out, models, cfg, fake=False):
     """The model server's container: GPU, no network, only this repository (without the exam) and the socket folder."""
     chosen = [x for k, p in models.items() for x in ("--model", f"{k}=/repo/{p}")]
     return ["docker", "run", "-d", "--rm", "--init", "--name", name, "--network", "none", "--memory", "4g", "--label", "project=subvla",
-            *([] if fake else ["--gpus", "all"]), "-v", f"{ROOT}:/repo:ro", "--mount", "type=tmpfs,destination=/repo/heldout", "-v", f"{out}:/out",
+            *([] if fake else ["--gpus", "all"]), "-v", f"{ROOT}:/repo:ro", *hidden(), "-v", f"{out}:/out",
             "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "HF_HUB_OFFLINE=1", "-e", "HF_HOME=/tmp/hf", "-w", "/repo", "--entrypoint", "python3",
             cfg["models"]["image"], "scripts/vla_server.py", "--socket", "/out/vla.sock", "--tokenizer", f"/repo/{cfg['models']['tokenizer']}", *chosen]
+
+
+def hidden():
+    """Exam cases are covered with empty folders inside every container."""
+    return [x for d in ("heldout", "heldout_v2") if (ROOT / d).is_dir() for x in ("--mount", f"type=tmpfs,destination=/repo/{d}")]
 
 
 class GazeboBackend:

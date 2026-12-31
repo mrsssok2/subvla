@@ -3,9 +3,9 @@
 
   exam.py check                                   is everything ready and unchanged since the freeze?
   exam.py freeze --user-ok "the user's words"     fix code, settings, models and cases (only after the user's OK)
-  exam.py run [--controller vla|baseline] [--hours 8]      start or continue the exam (use scripts/run_exam.sh)
+  exam.py run [--controller vla|hybrid|baseline] [--hours 8]      start or continue the exam (use scripts/run_exam.sh)
   exam.py run --dev FOLDER [--fake]               the same with development cases; --fake needs no simulator
-  exam.py report                                  VLA next to the baseline
+  exam.py report                                  VLA alone, hybrid and baseline side by side
 """
 import argparse
 import importlib
@@ -55,24 +55,25 @@ def main():
     p.add_argument("--out", type=Path)
     a = p.parse_args()
     cfg = yaml.safe_load((ROOT / "config/exam.yaml").read_text())
+    place = exam.places(ROOT)
     if a.action == "freeze":
-        print("frozen as", exam.freeze(ROOT, a.user_ok)["id"], "- now commit docs/exam/freeze.json")
+        print("frozen as", exam.freeze(ROOT, a.user_ok)["id"], "- now commit", (place["papers"] / "freeze.json").relative_to(ROOT))
         return 0
     if a.action == "check":
         print("ready, unchanged since freeze", exam.check_freeze(ROOT)["id"])
         return 0
     if a.action == "report":
         two = []
-        for c in ("vla", "baseline"):
-            f = ROOT / f"results/exam/{c}/summary.json"
+        for c in ("vla", "baseline", "hybrid"):
+            f = place["results"] / c / "summary.json"
             if not f.exists():
                 raise exam.ExamStop(f"no {c} report yet")
             two.append(json.loads(f.read_text()))
         print(exam.compare(*two))
         return 0
     if a.dev:
-        if (ROOT / "heldout").resolve() in [a.dev.resolve(), *a.dev.resolve().parents]:
-            raise exam.ExamStop("--dev must not point to heldout/")
+        if exam.is_exam_folder(ROOT, a.dev):
+            raise exam.ExamStop("--dev must not point to exam cases")
         suites = exam.load_suites(a.dev)
         identity = {"kind": "dev", "real": not a.fake, 
                     "id": exam.sha((exam.loose_hash(ROOT) + json.dumps(suites, sort_keys=True)).encode())[:16]}
@@ -83,15 +84,17 @@ def main():
             raise exam.ExamStop("the pretend simulator is not allowed on the held-out exam")
         if a.out:
             raise exam.ExamStop("the exam's results folder is fixed")
+        if os.environ.get("SUBVLA_SCRIPT_FROM_M"):
+            raise exam.ExamStop("SUBVLA_SCRIPT_FROM_M is set: the exam uses the frozen distance")
         frozen = exam.check_freeze(ROOT)
         exam.check_ledger(ROOT, frozen)
         first = lambda: exam.enter_ledger(ROOT, frozen, a.controller)
-        suites = exam.load_suites(ROOT / "heldout", exam.read_pins(ROOT))
-        identity = {"kind": "heldout", "real": True, "id": frozen["id"]}
-        out = ROOT / f"results/exam/{a.controller}"
+        suites = exam.load_suites(place["cases"], exam.read_pins(ROOT))
+        identity = {"kind": "heldout", "real": True, "id": frozen["id"], "exam": place["number"]}
+        out = place["results"] / a.controller
     preflight(cfg, not a.fake)
     backend = make_backend(a.fake)
-    os.environ["SUBVLA_FLAGS"] = ",".join(cfg["flags"])
+    os.environ["SUBVLA_FLAGS"] = ",".join(exam.flags_for(a.controller, cfg))
     try:
         s = exam.run_exam(out, suites, a.controller, backend, cfg, identity, a.hours, before_first=first)
     finally:

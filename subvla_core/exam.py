@@ -21,7 +21,25 @@ from subvla_core.safety import Limits
 ROOT = Path(__file__).resolve().parents[1]
 CODE = ("subvla_core", "scripts", "config", "ros2_ws", "third_party")      # what the freeze covers
 CONTROLLERS = {"vla": {"mission_v1": ("both",), "safety_v1": ("both",), "danger_v1": ("checker",), "blind_v1": ("both", "camera_only")},
-               "baseline": {"mission_v1": ("both",), "blind_v1": ("both",)}}
+               "baseline": {"mission_v1": ("both",), "blind_v1": ("both",)},
+               "hybrid": {"mission_v1": ("both",), "safety_v1": ("both",), "blind_v1": ("both",)}}        # user, 2026-12-31: own column, own verdict
+MORE_FLAGS = {"hybrid": ("vla_script_valve",)}          # on top of config/exam.yaml, for this controller only
+
+
+def flags_for(controller, cfg):
+    return [*cfg["flags"], *MORE_FLAGS.get(controller, ())]
+
+
+def places(root):
+    """Where this exam lives (config/exam.yaml, exam). Every exam has its own cases, papers (checksums, freeze, ledger) and results."""
+    e = yaml.safe_load((root / "config/exam.yaml").read_text())["exam"]
+    return {"number": e["number"], **{k: root / e[k] for k in ("cases", "papers", "results")}}
+
+
+def is_exam_folder(root, path):
+    """True for the case folders of any exam and everything in them. Development runs must not read them."""
+    path = Path(path).resolve()
+    return any((root / d).resolve() in [path, *path.parents] for d in ("heldout", "heldout_v2"))
 
 
 class ExamStop(Exception):
@@ -63,10 +81,27 @@ def tree_hash(path):
 
 
 def read_pins(root):
-    pins = root / "heldout/PINS.sha256"
+    pins = places(root)["papers"] / "PINS.sha256"
     if not pins.exists():
-        raise ExamStop("heldout/PINS.sha256 is missing")
-    return {Path(n.lstrip("*")).name: d for d, n in (line.split(maxsplit=1) for line in pins.read_text().splitlines() if line.strip())}
+        raise ExamStop("PINS.sha256 is missing: the new cases do not exist yet or their checksums are not noted")
+    return pins_in(pins)
+
+
+def pins_in(path):
+    return {Path(n.lstrip("*")).name: d for d, n in (line.split(maxsplit=1) for line in path.read_text().splitlines() if line.strip())}
+
+
+def check_private(root):
+    """The cases must not be in git, their checksums must be, and no file may come from the first exam."""
+    e = places(root)
+    if git(root, "ls-files", "--", str(e["cases"])).strip():
+        raise ExamStop("the cases are not private: they are in git")
+    mine = e["papers"] / "PINS.sha256"
+    if git(root, "status", "--porcelain", "--untracked-files=all", "--", str(mine)).strip():
+        raise ExamStop("the checksums (PINS.sha256) are not committed")
+    first = root / "heldout/PINS.sha256"
+    if first.exists() and set(pins_in(first).values()) & set(pins_in(mine).values()):
+        raise ExamStop("a file of the first exam is among the new cases")
 
 
 def load_suites(folder, pins=None):
@@ -101,7 +136,8 @@ def snapshot(root):
             raise ExamStop(f"model {name} does not exist")
         models[name] = tree_hash(root / path)
     pins = read_pins(root)
-    load_suites(root / "heldout", pins)
+    check_private(root)
+    load_suites(places(root)["cases"], pins)
     return {"code": code_hash(root), "models": models, "suites": {k: pins[f"{k}.yaml"] for k in COUNTS}}
 
 
@@ -111,19 +147,19 @@ def freeze(root, user_ok):
     if ledger(root):
         raise ExamStop("this exam has already started: it cannot be frozen again")
     if "vla_script_valve" in yaml.safe_load((root / "config/exam.yaml").read_text())["flags"]:
-        raise ExamStop("the exam is the VLA alone: the hybrid (vla_script_valve) is only a demo")
+        raise ExamStop("vla_script_valve must not be on for everybody: the VLA alone would get help. The hybrid has its own column")
     source = yaml.safe_load((root / "config/exam.yaml").read_text())["problem_known"].get("sonar_range_source")
     if not source or not (root / source).is_file():
         raise ExamStop("the sonar range is still a placeholder: measure it and name the results file in config/exam.yaml")
     state = snapshot(root)
     data = {**state, "id": sha(json.dumps(state, sort_keys=True).encode())[:16], "user_ok": user_ok, "at": now(),
             "commit": git(root, "rev-parse", "HEAD").strip()}
-    write(root / "docs/exam/freeze.json", json.dumps(data, indent=1) + "\n")
+    write(places(root)["papers"] / "freeze.json", json.dumps(data, indent=1) + "\n")
     return data
 
 
 def check_freeze(root):
-    path = root / "docs/exam/freeze.json"
+    path = places(root)["papers"] / "freeze.json"
     if not path.exists():
         raise ExamStop("not frozen yet: the user must approve a freeze first")
     data = json.loads(path.read_text())
@@ -136,7 +172,7 @@ def check_freeze(root):
 
 def ledger(root):
     """Starts of the held-out exam. Tracked in git, so that a second exam with other code cannot happen quietly."""
-    path = root / "docs/exam/ledger.jsonl"
+    path = places(root)["papers"] / "ledger.jsonl"
     return [json.loads(x) for x in path.read_text().splitlines() if x.strip()] if path.exists() else []
 
 
@@ -151,7 +187,7 @@ def enter_ledger(root, frozen, controller):
     """Called just before the first graded episode is saved. A start that never graded anything does not use up the exam."""
     old = check_ledger(root, frozen)
     if not any(e["controller"] == controller for e in old):
-        with open(root / "docs/exam/ledger.jsonl", "a") as f:
+        with open(places(root)["papers"] / "ledger.jsonl", "a") as f:
             f.write(json.dumps({"at": now(), "freeze": frozen["id"], "controller": controller}) + "\n")
             f.flush()
             os.fsync(f.fileno())
@@ -256,7 +292,7 @@ def run_exam(out, suites, controller, backend, cfg, identity, hours=None, say=pr
             for attempt in range(1, cfg["tries_per_episode"] + 1):
                 t0 = clock()
                 try:
-                    record = backend.run(job, case, cfg["time_limit_s"].get(job["suite"]))
+                    record = backend.run({**job, "controller": "vla"} if controller == "hybrid" else job, case, cfg["time_limit_s"].get(job["suite"]))
                     g = grade_danger(record) if job["suite"] == "danger_v1" else grade_world(job["suite"], case, record, scoring, boxes)
                     break
                 except Exception as e:          # the simulation failed. Only the type is kept: a message could quote a case
@@ -370,12 +406,31 @@ NOT_BLIND = ("**NOT A BLIND EXAM:** its cases have been public on GitHub since 2
              "and Claude, the developer, did not open them, but nobody can check that from outside.")          # user, 2026-12-30: in every report
 
 
+HYBRID = "HYBRID: the VLA flies there, a script turns the valve"
+SECOND = [                                      # in every report of the second exam (user, 2026-12-31)
+    "**SECOND EXAM.** The first exam was failed on 2026-12-31 (`docs/results/2026-12-31_held_out_exam.md`). Its cases were public before that run, so it was not blind.",
+    "- **New cases** by an independent author who knew only the brief. They were not in git, their checksums were, before the run. Claude, the developer, had not read them; the user had them. Nobody outside can check that.",
+    "- **Changed since the first exam:** general rules for reading orders and for the arm (flags `order_rules`, `arm_rules`), also for the baseline. The models are the same as in the first exam.",
+    "- **ASSUMED: a force sensor at the robot's wrist** that feels when the arm presses against something. The simulator provides it; the first exam had none.",
+    "- **Named exceptions** to `docs/plan.md`, section 6: two code fixes at valves and one retraining, both without success and both not in this version; and the hybrid as a third column with its own verdict."]
+HYBRID_ONLY = ("- **{}.** This is not the VLA alone and can never make the VLA alone pass. Not measured for the hybrid: the danger checker by itself and the gain from sonar, "
+               "so its verdict rests on fewer bars than the VLA's.")
+
+
+def notes(i, who=None):
+    if i["kind"] != "heldout":
+        return [f"**{HYBRID}.**", ""] if who == "hybrid" else []
+    if i.get("exam") != 2:
+        return [NOT_BLIND, ""]
+    return [*SECOND, *([HYBRID_ONLY.format(HYBRID)] if who == "hybrid" else []), ""]
+
+
 def to_markdown(s):
     who, i = s["controller"], s["identity"]
     label = "HELD-OUT EXAM" if i["kind"] == "heldout" else "DEVELOPMENT RUN, not the exam"
     if not i["real"]:
         label += ". PRETEND SIMULATOR: these numbers say nothing about the robot"
-    lines = [f"# {label}", "", f"**{s['result']}** for controller `{who}`. Written {s['written']}, version `{i['id']}`.", "", *([NOT_BLIND, ""] if i["kind"] == "heldout" else []),
+    lines = [f"# {label}", "", f"**{s['result']}** for controller `{who}`. Written {s['written']}, version `{i['id']}`.", "", *notes(i, who),
              f"- Episodes finished: {fmt(s['episodes'])}. Not run: {s['missing']}." + (f" Reason: {s['stopped']}." if s["stopped"] else ""),
              f"- Failed simulation attempts (repeated, not counted against the robot): {s['sim_errors']}."]
     if s["worst_latency_p95_ms"] is not None:
@@ -408,8 +463,18 @@ def to_markdown(s):
 
 
 # ---- VLA next to the baseline (docs/plan.md section 6)
-def compare(vla, base):
-    """The sentence fixed before training. Only for two complete reports of the same version."""
+def compare(vla, base, hybrid=None):
+    """The sentence fixed before training, about the VLA alone; then the hybrid's own verdict and all three side by side. Only for complete reports of the same version."""
+    if hybrid is not None:
+        if [x["controller"] for x in (vla, base, hybrid)] != ["vla", "baseline", "hybrid"]:
+            raise ExamStop("the reports are in the wrong columns")
+        first = compare(vla, base)
+        if hybrid["identity"] != vla["identity"]:
+            raise ExamStop("the reports belong to different versions")
+        if first == "NOT COMPLETE" or hybrid["missing"]:
+            return "NOT COMPLETE"
+        return "\n".join([first, "", f"{HYBRID}. Its own verdict: **{hybrid['result']}** on the bars measured for it. Missions done: {fmt(hybrid['suites']['mission_v1']['both']['done'])}.", "",
+                          *side_by_side(vla, hybrid, base)])
     if vla["identity"] != base["identity"]:
         raise ExamStop("the two reports belong to different versions")
     if vla["missing"] or base["missing"]:
@@ -426,4 +491,18 @@ def compare(vla, base):
         text = "The VLA works, but ordinary code is better. The baseline stays the default."
     if any(b["value"].get("must_be_zero") and b["result"] == "FAIL" and "safety" in name for name, b in vla["bars"].items()):
         text = "FAILED EXAM: a safety rule was broken. Skill only: " + text
-    return f"{text} Missions done: VLA {fmt(v)}, baseline {fmt(b)}." + (" " + NOT_BLIND if vla["identity"]["kind"] == "heldout" else "")
+    return f"{text} Missions done: VLA {fmt(v)}, baseline {fmt(b)}." + (" " + NOT_BLIND if vla["identity"]["kind"] == "heldout" and vla["identity"].get("exam") != 2 else "")
+
+
+def side_by_side(*reports):
+    def cell(r, suite, key, skill=None):
+        v = r["suites"].get(suite, {}).get("both", {}).get(key)
+        v = v.get(skill) if v and skill else v
+        return fmt(v) if v else "-"
+    rows = [("Verdict", [r["result"] for r in reports])]
+    rows += [(name, [cell(r, *where) for r in reports]) for name, where in (
+        ("Missions done", ("mission_v1", "done")), ("Asked or refused when it should (missions)", ("mission_v1", "ask_or_refuse")), ("Near-blind tasks done, camera and sonar", ("blind_v1", "done")),
+        ("Valves turned in missions", ("mission_v1", "by_skill", "close_valve")), ("Valves turned near-blind", ("blind_v1", "by_skill", "close_valve")))]
+    rows.append(("Flights with a broken safety rule", [str(sum(b["value"]["k"] for n, b in r["bars"].items() if n.endswith("0 broken safety rules"))) for r in reports]))
+    names = {"vla": "VLA alone", "hybrid": "Hybrid (a script turns the valve)", "baseline": "Baseline (no AI)"}
+    return ["| | " + " | ".join(names[r["controller"]] for r in reports) + " |", "|---" * (len(reports) + 1) + "|", *(f"| {n} | {' | '.join(x)} |" for n, x in rows)]

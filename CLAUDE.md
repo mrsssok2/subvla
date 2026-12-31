@@ -19,7 +19,7 @@ Final-year AI & DS student. Explain each new concept in 1-3 simple sentences wit
    - Briefs (`docs/heldout_briefs/`) are committed before any training or demo recording. Pass bars never move afterwards.
    - Cases are written by an independent Claude in the user's chat that sees only the brief. The user approves and commits them alone,
      pinned by sha256 in `heldout/PINS.sha256`. They are never tuned on.
-   - Claude never opens `heldout/`. Programs print only ids, hashes, scores and failures.
+   - Claude never opens `heldout/` or `heldout_v2/`. Programs print only ids, hashes, scores and failures.
    - Dev: 1 run on a small set. Held-out: 3 runs, with mean, range and every failure with its root cause.
    - A used suite is regression only. A fix needs a new suite.
 2. **Flags.** Every feature is behind a default-off flag in `config/flags.yaml`, checked by a test. Default-on needs a passed held-out
@@ -106,5 +106,6 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-31: **hybrid demo** (flag `vla_script_valve`, off, never in the exam, `docs/hybrid/README.md`): "the VLA flies there, a script turns the valve". Quick check on 20 old cases, $0.414: 12 of 20 at 1.6 m, 10 at 1.0 m with fix 1, 8 at 1.0 m, baseline 16. The exam stays the VLA alone. New rentals need a new yes.
 - 2026-12-31: **HELD-OUT EXAM TAKEN AND FAILED** (freeze 96f054c257da7afa, 3 runs, not blind, $1.10): missions VLA 18 of 72, baseline 44 of 72; near-blind 27 and 48 of 48; valves 0 and 43 of 75; 9 VLA flights with a broken rule; danger checker passed all bars. Report: `docs/results/2026-12-31_held_out_exam.md`. The exam is used up: regression only. Any new exam needs new cases. New rentals need a new yes.
 - 2026-12-31, after the exam (user's plan in 4 steps, everything together under $3.50): **step 1 done offline, NOT in Gazebo**: flags `order_rules` and `arm_rules` (both off; `arm_rules` needs an ASSUMED wrist force sensor), `docs/results/2026-12-31_arm_rules.md`.
-  **Step 2 done:** the VLA takes "arm out" as proof that the valve is under its hand (`docs/results/2026-12-31_why_the_vla_never_grasps.md`). Recommended: no second retraining. New rentals need a new yes.
+  **Step 2 done:** the VLA takes "arm out" as proof that the valve is under its hand (`docs/results/2026-12-31_why_the_vla_never_grasps.md`). User 2026-12-31: **no second retraining.** New rentals need a new yes.
+  **Second exam prepared, NOT frozen, no cases yet:** `docs/exam2/README.md`. Private cases in `heldout_v2/` (never in git, Claude never opens it), columns VLA alone, hybrid, baseline.
 - 2026-12-26: the repository goes public (https://github.com/mrsssok2/subvla, MIT). The user pushes. Never commit keys, private details, weights or recordings.

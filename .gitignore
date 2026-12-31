@@ -3,6 +3,8 @@ __pycache__/
 .pytest_cache/
 /results/
 /models
+# cases of the second exam: private until it is over
+/heldout_v2/
 .env
 ros2_ws/build/
 ros2_ws/install/

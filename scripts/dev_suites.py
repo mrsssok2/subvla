@@ -251,7 +251,7 @@ if __name__ == "__main__":
     p.add_argument("folder", type=Path)
     p.add_argument("--seed", type=int, default=1)
     a = p.parse_args()
-    if (ROOT / "heldout").resolve() in [a.folder.resolve(), *a.folder.resolve().parents]:
-        raise SystemExit("not into heldout/")
+    if any((ROOT / d).resolve() in [a.folder.resolve(), *a.folder.resolve().parents] for d in ("heldout", "heldout_v2")):
+        raise SystemExit("not into a folder with exam cases")
     make(a.folder, a.seed)
     print("written:", a.folder)

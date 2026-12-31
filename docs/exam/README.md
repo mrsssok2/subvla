@@ -1,4 +1,6 @@
 # The exam runner
+**This page is about the first exam (used up).** The program now takes the second one: `docs/exam2/README.md` says what is different there.
+
 > **The exam is not blind.** Its cases (`heldout/`, brief v1) have been public on GitHub since 2026-12-26, before the exam was run. By the project's rules they were not used for training or tuning, and Claude, the
 > developer, did not open them; nobody can check that from outside. The user decided on 2026-12-30 to keep these cases and to say this in **every** report. `subvla_core/exam.py` writes the sentence into the
 > summary and into the comparison with the baseline by itself.
