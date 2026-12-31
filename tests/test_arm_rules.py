@@ -159,3 +159,18 @@ def test_the_baseline_still_turns_valves(monkeypatch, start):
     c = world("x", [VALVE], instruction="close valve 1", rov={"position": list(start[:2]), "depth_m": 8, "yaw_deg": start[2]})
     rec = Episode(make_toy(c, 1, True, "winch"), c, baseline(robot_view(c)), limit_s=140).run()
     assert grade_world("mission_v1", c, rec, CFG, BOXES)["ok"], rec["events"]
+
+
+# ---- flag arm_quick
+def test_quick_backs_off_at_the_first_moment_above_the_limit():
+    slow, quick = SafetyLayer(L, ArmRule(L.arm, ((0.6, 0.0),), quick=False)), SafetyLayer(L, ArmRule(L.arm, ((0.6, 0.0),), quick=True))
+    assert not folding(run(slow, 9.0, seconds=0.05)) and folding(run(quick, 9.0, seconds=0.05))
+    assert folding(run(quick, 0.0, seconds=0.5, t0=0.05))                       # and goes on until the arm is in
+
+
+def test_quick_does_not_react_to_a_light_touch():
+    assert run(SafetyLayer(L, ArmRule(L.arm, ((0.6, 0.0),), quick=True)), 7.5).vel[2] < 0
+
+
+def test_quick_is_off_by_default():
+    assert ArmRule(L.arm, ()).quick is False

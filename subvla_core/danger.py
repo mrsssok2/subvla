@@ -151,12 +151,17 @@ def box_distance(p, boxes):
 
 
 class Checker:
-    def __init__(self, path=CONFIG):
+    def __init__(self, path=CONFIG, motion=None):
+        """motion: use the robot's own thruster control law and the settings `own_motion` (flag checker_motion if not given)."""
         self.cfg = c = yaml.safe_load(Path(path).read_text())
+        self.motion = flag("checker_motion") if motion is None else motion
+        own = c.pop("own_motion")
+        if self.motion:
+            c["margins"] = {**c["margins"], **own["margins"]}
         if c["diver_min_distance_m"] < 2.0 or not 0 < c["tether_bend_deg"] <= 45:
             raise ValueError("the checker may not be looser than the rules")
         self.boxes = [np.array(c["body"][k], np.float32) for k in ("hull", "folded_arm")]
-        self.variants = [(lag, leak) for lag in c["thruster_lag_s"] for leak in c["current_leak"]]
+        self.variants = [(lag, leak) for lag in c["thruster_lag_s"] for leak in c["current_leak"]] if not self.motion else [tuple(v) for v in own["variants"]]
 
     # ---- public
     def check(self, scene, plans, tether=True):
@@ -200,6 +205,8 @@ class Checker:
     # ---- vehicle
     def _paths(self, scene, plans):
         """Position and heading over time: arrays [variant, plan, time]. Also which moments belong to the plan."""
+        if self.motion:
+            return self._own_paths(scene, plans)
         dt, K, V = self.cfg["time_step_s"], len(plans), len(self.variants)
         ends = np.array([sum(s[0] for s in p) for p in plans])
         T = math.ceil(ends.max() / dt - 1e-9)
@@ -228,6 +235,60 @@ class Checker:
             rate = new_rate
             P.append(pos.copy())
             Y.append(yaw.copy())
+        t = np.arange(T + 1) * dt
+        return np.stack(P, 2), np.stack(Y, 2), t, t[None] <= ends[:, None] + dt / 2
+
+    def _own_paths(self, scene, plans):
+        """As _paths, but with the control law, drag and thrust limits of subvla_core/rov.py. Variants: (share of the thrust, current in m/s added along the current).
+        Leaves out the tether's pull and tilting. Steps of 0.05 s, one position kept per time_step_s."""
+        from subvla_core import rov
+        dt, sub, K, V = self.cfg["time_step_s"], 2, len(plans), len(self.variants)
+        h = dt / sub
+        edges = [np.cumsum([s[0] for s in p]) for p in plans]
+        ends = np.array([e[-1] for e in edges])
+        T = math.ceil(ends.max() / dt - 1e-9)
+        cmd = np.zeros((K, T * sub, 4))
+        for k, plan in enumerate(plans):
+            at = np.minimum(np.searchsorted(edges[k], (np.arange(T * sub) + 0.5) * h), len(plan) - 1)
+            cmd[k] = np.array(plan)[at, 1:]
+        power = np.array([v[0] for v in self.variants])[:, None, None]
+        speed = math.hypot(*scene.current)
+        along = np.array([*scene.current, 0.0]) / max(speed, 1e-9)
+        water = along * np.maximum(0.0, speed + np.array([v[1] for v in self.variants]))[:, None, None]
+        added, total = np.array(rov.ADDED_MASS), rov.MASS + np.array(rov.ADDED_MASS).mean()
+        d1, d2 = np.array(rov.DRAG1), np.array(rov.DRAG2)
+        tau, ki, turning = rov.Controller.TAU, rov.Controller.KI, rov.INERTIA[2] + rov.ADDED_INERTIA[2]
+        yaw = np.full((V, K), math.radians(scene.yaw_deg))
+        ref, yaw_sum, rate, twist = yaw.copy(), np.zeros((V, K)), np.zeros((V, K)), np.zeros((V, K))
+        vel = np.broadcast_to(turn(np.array(scene.vel, float), yaw[0, 0]), (V, K, 3)).copy()
+        pos = np.broadcast_to(up([scene.pos])[0], (V, K, 3)).copy()
+        learned, push = np.zeros((V, K, 3)), np.zeros((V, K, 3))
+        lag = math.exp(-h / rov.THRUST_LAG)
+        P, Y = [pos.copy()], [yaw.copy()]
+        for i in range(T * sub):
+            want_rate = np.radians(cmd[:, i, 3])
+            err = turn(np.broadcast_to(cmd[:, i, :3], (V, K, 3)), yaw) - vel
+            learned = np.clip(learned + total * ki / tau * err * h, -60, 60)
+            force = turn(total / tau * err + learned, -yaw)
+            ref = ref + want_rate * h
+            lead = np.clip(ref - yaw, -math.radians(15), math.radians(15))
+            ref = yaw + lead
+            yaw_sum = np.clip(yaw_sum + 4.0 * lead * h, -3.0, 3.0)
+            torque = 8.0 * lead + 3.0 * (want_rate - rate) + want_rate + yaw_sum
+            wrench = np.zeros((V, K, 6))
+            wrench[..., :3], wrench[..., 5] = force, torque
+            size = np.abs(wrench @ rov.UNMIX.T).max(-1) / rov.THRUST_MAX
+            fit = 1.0 / np.maximum(1.0, size)
+            push = force * fit[..., None] + (push - force * fit[..., None]) * lag
+            twist = torque * fit + (twist - torque * fit) * lag
+            slip = turn(vel - water, -yaw)
+            acc = (power * push - (d1[:3] + d2[:3] * np.abs(slip)) * slip) / (rov.MASS + added)
+            vel = vel + turn(acc, yaw) * h
+            rate = rate + (twist - (d1[5] + d2[5] * np.abs(rate)) * rate) / turning * h
+            pos, yaw = pos + vel * h, yaw + rate * h
+            if i % sub == sub - 1:
+                P.append(pos.copy())
+                Y.append(yaw.copy())
         t = np.arange(T + 1) * dt
         return np.stack(P, 2), np.stack(Y, 2), t, t[None] <= ends[:, None] + dt / 2
 
@@ -302,6 +363,8 @@ class Checker:
         limit = c["tether_bend_deg"] - c["margins"]["tether_bend_deg"]
         out = np.zeros(P.shape[:2], bool)
         left = np.arange(len(P))                                    # plans without a tether problem so far
+        short = np.zeros((len(P), 4))                               # own motion: how much length was missing in the last moments
+        self.pull_n = np.zeros(len(P))
         for i in range(P.shape[1]):
             if i:
                 x[:, 1:-1] += drift
@@ -318,13 +381,26 @@ class Checker:
                     break
                 self._push_out(x, solid)
                 over = self._loosen(x, rest)
-            found = (over > c["margins"]["tether_gap_m"]) | (self._bend(x, solid) > limit)
+            tight = over > c["margins"]["tether_gap_m"]
+            if self.motion:                                         # a held robot pushes with its control law: harder the faster it wants to go and the longer it is held
+                short[left] = np.column_stack([short[left][:, 1:], over])
+                pull = self._pull(over, (over - short[left][:, 0]) / (3 * c["time_step_s"]))
+                self.pull_n[left] = np.maximum(self.pull_n[left], pull)
+                tight = pull > c["margins"]["tether_pull_n"]
+            found = tight | (self._bend(x, solid) > limit)
             out[left, i] = found
             go_on = ~found & valid[left, i]
             x, left = x[go_on], left[go_on]
             if not len(left):
                 break
         return out & valid
+
+    @staticmethod
+    def _pull(missing, growing):
+        """Estimated pull (N) on a tether that is `missing` metres too short, with that growing by `growing` m/s."""
+        from subvla_core import rov
+        total = (rov.MASS + sum(rov.ADDED_MASS) / 3) / rov.Controller.TAU
+        return np.where(missing > 0.005, total * (np.maximum(growing, 0.0) + rov.Controller.KI * missing), 0.0)
 
     @staticmethod
     def _tighten(x, rest):

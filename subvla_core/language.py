@@ -74,6 +74,9 @@ ING = r"\b(following|tracking|tracing|closing|shutting|finding|locating|inspecti
 
 def parse(text, site_map):
     """site_map: as in exam.robot_view: pipelines and parts."""
+    if flag("order_words"):
+        from subvla_core import reader
+        return reader.parse(text, site_map)
     if flag("order_rules"):
         from subvla_core import orders
         return orders.parse(text, site_map)

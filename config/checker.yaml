@@ -19,3 +19,9 @@ body:                           # boxes in the ROV frame: centre and half size (
 tether_node_m: 0.25
 tether_max_nodes: 80
 part_bump_m: 0.1                # valves and flanges stick out this far from the pipe
+own_motion:                     # only with the flag checker_motion (2026-12-31, after the second exam). Measured offline against the toy simulator, which has the robot's real control law and tether
+  variants: [[0.85, 0.05], [1.0, 0.0], [1.15, -0.05]]      # [share of the thrust, m/s added to the current]: weaker, as told, stronger
+  margins:
+    diver_m: [0.08, 0.03]
+    hit_m: [0.04, 0.015]
+    tether_pull_n: 25.0         # estimated pull; the rule is 50 N, the simulator says 50 at an estimate of 33 or more

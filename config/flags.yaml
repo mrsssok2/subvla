@@ -10,3 +10,6 @@ vla_arm_gate: false           # Fix 2 (user 2026-12-25), HELP FROM CODE: the VLA
 vla_script_valve: false       # HYBRID DEMO (user 2026-12-31), not exam-tested: the VLA flies there, a script turns the valve. In the second exam only as its own column (exam.py). Off: the VLA alone
 order_rules: false            # 2026-12-31, after the first exam: general rules for reading orders (lists, words that point back, contradictions; in doubt ask). Off: as in the first exam
 arm_rules: false              # 2026-12-31, after the first exam: safety layer: never keep pressing with the arm, arm out only near a valve on the map. Needs an ASSUMED force sensor at the wrist. Off: as in the first exam
+checker_motion: false         # 2026-12-31, after the second exam: the danger checker moves the robot with its own thruster control law instead of a rough delay, and a slightly short tether is not yet a tight one. Off: as in both exams
+arm_quick: false              # 2026-12-31, after the second exam: with arm_rules: back off at the first moment above press_n instead of after press_s. Off: as in the second exam
+order_words: false            # 2026-12-31, after the second exam: new order reader (subvla_core/reader.py): unknown words are background, only a really unclear meaning leads to a question. Off: order_rules or the first reader

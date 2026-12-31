@@ -112,4 +112,6 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
   The cases of the second exam exist, checksums pushed (470ba5d). NOT frozen.
 - 2026-12-31: **SECOND HELD-OUT EXAM TAKEN, FAILED BY ALL THREE** (freeze 9642662438d3fe8d, 774 flights, about $1.09): missions VLA 8, hybrid 20, baseline 38 of 72; near-blind 5, 7, 15 of 48; broken rules 0, 2, 3; danger checker rejected 24 of 84 safe plans (bar 20 %).
   Main cause: the order reader did not accept 18 of 40 orders, 14 of them because of a new rule in `order_rules` (`unknown_word`). Report: `docs/results/2026-12-31_second_held_out_exam.md`. Used up: regression only. No rental and no third exam without the user's yes.
+- User 2026-12-31: **one last attempt, at most $1.80 for everything, then the project stops.** Step 1 done offline, NOT in Gazebo, flags `order_words`, `arm_quick`, `checker_motion` (all off): `docs/results/2026-12-31_last_attempt_step1.md`.
+  Claude's recommendation: no third exam (VLA about 10 of 72 missions, ESTIMATE). Check plan: `docs/results/2026-12-31_last_check_plan.md`, not approved. New rentals need a new yes.
 - 2026-12-26: the repository goes public (https://github.com/mrsssok2/subvla, MIT). The user pushes. Never commit keys, private details, weights or recordings.

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import yaml
 
+from subvla_core.flags import flag
 from subvla_core.messages import SafeCommand
 from subvla_core.rov import ARM_FOLDED, TOOL_AT
 
@@ -135,8 +136,9 @@ class ArmRule:
     A sudden blow cannot be prevented by (1), only by not getting there, which is what (2) is for."""
     LATE_S, IN_DEG, FAST, RISE_S = 1.0, 5.0, 25.0, 2.0       # out without a valve near for this long; "in" within this many degrees; degrees per second for taking it in; rises this long, longer only while it presses
 
-    def __init__(self, cfg, valves):
-        """valves: (x, y) of every valve on the map the robot was given."""
+    def __init__(self, cfg, valves, quick=None):
+        """valves: (x, y) of every valve on the map the robot was given. quick: react at the first moment above press_n (None: flag arm_quick)."""
+        self.quick = flag("arm_quick") if quick is None else quick
         self.cfg, self.valves = cfg, [tuple(v[:2]) for v in valves]
         self.press_since = self.far_since = self.why = self.rise_from = None
         self.times = 0
@@ -164,7 +166,7 @@ class ArmRule:
         is_in = max(map(abs, off)) < self.IN_DEG
         c = self.cfg
         self.press_since = None if state.hand_force_n < c["press_n"] else self.press_since if self.press_since is not None else now
-        pressing = state.hand_force_n > c["press_max_n"] or self.press_since is not None and now - self.press_since >= c["press_s"] - 1e-9
+        pressing = state.hand_force_n > c["press_max_n"] or self.press_since is not None and now - self.press_since >= (0.0 if self.quick else c["press_s"]) - 1e-9
         y = math.radians(state.yaw_deg)         # the working place counts, also while the arm is still on its way: half out, the hand is further back
         far = self._far((state.pos[0] + TOOL_AT[0] * math.cos(y), state.pos[1] + TOOL_AT[0] * math.sin(y)))
         out_far = not is_in and far

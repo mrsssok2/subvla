@@ -107,3 +107,7 @@ Own choices: order on the box is VLA alone, baseline, hybrid, so that the main c
 **User, 2026-12-31:** yes to repeating the Gazebo check with the repaired arm rule: machine 160124 or 59068, at most $0.60. Same bars; if one is missed, the rule leaves the exam.
 
 **User, 2026-12-31:** yes to renting machine 160124 (136748 as backup) for the second held-out exam, at most $2.00, all safety rules as before. Freeze 9642662438d3fe8d.
+
+**User, 2026-12-31:** one last attempt, then the project stops no matter what; at most $1.80 for everything. Step 1 (free, tests first, flags off): unknown words, short arm hits, over-careful danger checker. Then a Gazebo check plan with
+bars, and a third exam with new cases by an independent author; each rental needs its own yes. Claude says honestly after step 1 whether a third exam is worth it.
+Own choices: orders by independent writers instead of the exam wording, because the published reports hold no wording; the reader stays as it was when batch w8 was scored; w8 itself is not in git (checksum in the report).
