@@ -13,5 +13,5 @@
 
 **Limits it takes over from the baseline:** valves near the end of a pipe, false claims now and then (4 in 50 cases of the last comparison), about 70 % of valves turned (28 of 40).
 
-**Quick check (not run yet):** `tools/hybrid/`, the 20 old valve cases of `docs/retrain/first_check_cases.json`, one run each: hand-over at 1.6 m, at 1.0 m with fix 1, at 1.0 m, and the baseline on the same cases. These cases are
-used up: the check is for choosing the distance, not a proof of skill.
+**Quick check, done on 2026-12-31:** 12 of 20 valves at 1.6 m, 10 at 1.0 m with fix 1, 8 at 1.0 m, baseline 16 (`docs/results/2026-12-31_hybrid_quick_check.md`). How it was made: `tools/hybrid/`, the 20 old valve cases of `docs/retrain/first_check_cases.json`, one run each: hand-over at 1.6 m, at 1.0 m with fix 1, at 1.0 m, and the baseline on the same cases. These cases are
+used up: the check was for choosing the distance, not a proof of skill.

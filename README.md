@@ -53,6 +53,7 @@ flowchart TD
 - The VLA is trained and flies in Gazebo, but it is **not ready**: in development tests it has not turned a single valve. A scripted baseline does clearly better.
 - Two fixes for the valves were tested on fresh cases and did **not** help: 0 of 20 valves turned before and after, baseline 12 of 20. They stay off.
 - One retraining with 468 correction examples did **not** help either: 0 of 20 valves in the first check ([results](docs/results/2026-12-31_retraining_first_check.md)).
+- **Hybrid demo, not exam-tested:** the VLA flies there, a script turns the valve: 12 of 20 valves on old practice cases, the script alone 16 of 20 ([results](docs/results/2026-12-31_hybrid_quick_check.md)).
 - The held-out exam has **not** been run. All numbers so far are development numbers, one run each.
 - When it runs, it will **not be a blind exam**: its cases have been public in this repository since 2026-12-26.
 
