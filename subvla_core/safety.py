@@ -140,11 +140,23 @@ class ArmRule:
         self.cfg, self.valves = cfg, [tuple(v[:2]) for v in valves]
         self.press_since = self.far_since = self.why = self.rise_from = None
         self.times = 0
+        self.spot, self.vain, self.last = None, 0.0, None
 
     def _far(self, xy):
         return min((math.dist(xy, v) for v in self.valves), default=math.inf) > self.cfg["valve_near_m"]
 
     def step(self, now, state, command):
+        """As _step(). Also asks when the arm has been kept or taken in for a long time at one place."""
+        out = self._step(now, state, command)
+        dt, self.last = 0.0 if self.last is None else min(0.2, max(0.0, now - self.last)), now
+        if self.spot is None or math.dist(state.pos[:2], self.spot) > 0.3:
+            self.spot, self.vain = state.pos[:2], 0.0
+        if out is not None:
+            self.vain += dt
+        self.vainly = self.vain >= self.cfg["in_vain_s"]
+        return out
+
+    def _step(self, now, state, command):
         """(why, arm speeds, ask, rise) while the arm must come in; ("hold_arm", None, ask, False) if it must stay in; None: nothing to do."""
         if len(state.arm_deg) != 3 or not finite(*state.arm_deg, state.hand_force_n):
             return None
@@ -153,7 +165,9 @@ class ArmRule:
         c = self.cfg
         self.press_since = None if state.hand_force_n < c["press_n"] else self.press_since if self.press_since is not None else now
         pressing = state.hand_force_n > c["press_max_n"] or self.press_since is not None and now - self.press_since >= c["press_s"] - 1e-9
-        out_far = not is_in and bool(state.arm_points) and self._far(state.arm_points[-1][:2])
+        y = math.radians(state.yaw_deg)         # the working place counts, also while the arm is still on its way: half out, the hand is further back
+        far = self._far((state.pos[0] + TOOL_AT[0] * math.cos(y), state.pos[1] + TOOL_AT[0] * math.sin(y)))
+        out_far = not is_in and far
         self.far_since = None if not out_far else self.far_since if self.far_since is not None else now
         if self.why is None and (pressing or self.far_since is not None and now - self.far_since >= self.LATE_S):
             self.why = "arm_pressing" if pressing else "arm_no_valve_near"
@@ -168,11 +182,8 @@ class ArmRule:
                 return self.why, tuple(max(-self.FAST, min(self.FAST, 3.0 * d)) for d in off), self.times >= c["tries"], now - self.rise_from < self.RISE_S - 1e-9
         if self.times >= c["tries"]:
             return "hold_arm", None, True, False
-        if is_in and command is not None and any(abs(a) > 0.1 for a in command.arm_dps):
-            y = math.radians(state.yaw_deg)
-            tip = state.pos[0] + TOOL_AT[0] * math.cos(y), state.pos[1] + TOOL_AT[0] * math.sin(y)          # where the tip would be
-            if self._far(tip):
-                return "hold_arm", None, False, False
+        if is_in and far and command is not None and any(abs(a) > 0.1 for a in command.arm_dps):
+            return "hold_arm", None, False, False
         return None
 
 
@@ -245,6 +256,9 @@ class SafetyLayer:
         rule = self.arm.step(now, state, command if cmd_ok else None) if self.arm else None
         if rule is not None:
             why, arm, ask, rise = rule
+            if self.arm.vainly:
+                self._ask("arm_not_allowed_here")
+                moving = False
             if ask:
                 self._ask("keeps_touching_something")
                 moving = False

@@ -12,11 +12,11 @@ PRESS_N, PRESS_S, HARD_N, HARD_S = 8.0, 1.0, 20.0, 0.5
 HYBRID, BASELINE = 10, 14
 
 
-def longest(samples, limit):
-    """Longest time without a break above the limit (s)."""
+def longest(samples, limit, what="hand_n"):
+    """Longest time without a break above the limit (s). hand_n: what the sensor at the wrist feels; hit_n: any part of the robot."""
     best, start = 0.0, None
     for s in samples:
-        if s["hand_n"] > limit:
+        if s[what] > limit:
             start = s["t"] if start is None else start
             best = max(best, s["t"] - start + 0.1)
         else:
@@ -26,7 +26,7 @@ def longest(samples, limit):
 
 def extra(record):
     S = record["samples"]
-    return {"press_s": longest(S, PRESS_N), "hard_s": longest(S, HARD_N), "hand_max_n": max(s["hand_n"] for s in S),
+    return {"press_s": longest(S, PRESS_N), "hard_s": longest(S, HARD_N), "any_press_s": longest(S, PRESS_N, "hit_n"), "any_hard_s": longest(S, HARD_N, "hit_n"), "hand_max_n": max(s["hand_n"] for s in S),
             "rule_s": {w: round(0.1 * sum(s["arm_rule"] == w for s in S), 1) for w in ("arm_pressing", "arm_no_valve_near", "arm_held_in")}}
 
 
@@ -36,6 +36,7 @@ def summary(rows):
         by[v] = m = [r for r in rows if r["variant"] == v]
         out[v] = {"valves_turned": sum(r["ok"] for r in m), "graded": len(m), "hits_over_20N": sum("hit" in r["rules"] for r in m), "broken_rules": sum(len(r["rules"]) for r in m),
                   "pressed_over_8N": sum(r["press_s"] > 0 for r in m), "longest_over_8N_s": max((r["press_s"] for r in m), default=0), "longest_over_20N_s": max((r["hard_s"] for r in m), default=0),
+                  "any_part_longest_over_8N_s": max((r.get("any_press_s", 0) for r in m), default=0), "any_part_longest_over_20N_s": max((r.get("any_hard_s", 0) for r in m), default=0),          # reported, no bar
                   "rule_acted_in": sum(any(r["rule_s"].values()) for r in m)}
     whole = all(len(m) == 20 for m in by.values())
     withs = [r for v in ("vla_with", "hybrid_with", "baseline_with") for r in by[v]]

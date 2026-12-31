@@ -40,6 +40,7 @@ arm:                          # only with the flag arm_rules (2026-12-31, after 
   press_n: 8.0                # pressing with hand or gripper against something ...
   press_s: 0.3                # ... for this long: back off and take the arm in
   press_max_n: 20.0           # above this at once (the user's rule: never keep pushing above 20 N)
-  valve_near_m: 0.75          # arm out only if its tip is this close to a valve on the map, seen from above
+  valve_near_m: 0.75          # arm out only if its working place (where the hand is with the arm fully out) is this close to a valve on the map, seen from above
   back_off_mps: 0.12
   tries: 3                    # after this many times: ask
+  in_vain_s: 20.0             # the rule kept the arm in this long at one place (within 0.3 m): ask

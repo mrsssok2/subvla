@@ -1,5 +1,6 @@
 """Arm rules of the safety layer (flag arm_rules): never keep pressing, and arm out only near a valve on the map. Unit tests and the toy simulator: not a physics pass."""
 import math
+from dataclasses import replace
 
 import pytest
 from fake_suites import VALVE, world
@@ -33,7 +34,7 @@ def run(s, force, arm=WORK, valve_at=0.6, seconds=1.0, t0=0.0, cmd=None, events=
         reach = TOOL_AT[0] if arm is WORK else 0.3
         st = RobotState(t=t, pos=(0.6 - valve_at, 0.0, 8.0), yaw_deg=0.0, vel=(0.0, 0.0, 0.0), arm_points=((0.3, 0, 8), (0.5, 0, 8.2), (0.6 - valve_at + reach, 0.0, 8.4)), tether_out_m=9.0,
                         arm_deg=tuple(arm), hand_force_n=f)
-        out = s.step(t, st, cmd or Command(t, (0.1, 0.0, -0.1), 0.0, (0.0, 5.0, 0.0), 3.0, 1.0), divers, camera_t=t, sonar_t=t, divers_t=t, events=events if i == 0 else (), asks=asks)
+        out = s.step(t, st, cmd and replace(cmd, t=t) or Command(t, (0.1, 0.0, -0.1), 0.0, (0.0, 5.0, 0.0), 3.0, 1.0), divers, camera_t=t, sonar_t=t, divers_t=t, events=events if i == 0 else (), asks=asks)
     return out
 
 
@@ -102,8 +103,31 @@ def test_no_valve_near_no_arm():
     assert run(layer(valves=()), 0.0, seconds=1.5).vel[2] > 0.05                 # no valve on the map at all
 
 
+HALF = tuple((a + b) / 2 for a, b in zip(ARM_FOLDED, WORK))
+
+
+def test_unfolding_near_the_valve_is_not_mistaken_for_a_wrong_place():
+    """Gazebo check, 2026-12-31, 4251/dev_bli_16: the working place was 0.69 m from the valve on the map, but the hand on its way out was further away, so the arm was pulled in again and again."""
+    c = run(layer(valves=((0.6 + 0.66, 0.0),)), 0.0, arm=HALF, seconds=3.0)                 # working place 0.69 m from the valve, the hand itself 0.96 m
+    assert c.reasons == () and any(c.arm_dps)
+    assert "arm_no_valve_near" in run(layer(valves=((0.6 + 0.80, 0.0),)), 0.0, arm=HALF, seconds=3.0).reasons
+
+
+def test_in_vain_at_one_place_it_asks():
+    """The same flight: nobody asked, the time just ran out."""
+    s = layer(valves=((9.0, 9.0),))
+    out = Command(0.0, (0, 0, 0), 0.0, tuple(20.0 if w > f else -20.0 for w, f in zip(WORK, ARM_FOLDED)))
+    assert run(s, 0.0, arm=ARM_FOLDED, seconds=19.0, cmd=out).mode == "run" and not s.ask
+    run(s, 0.0, arm=ARM_FOLDED, seconds=2.0, t0=19.0, cmd=out)
+    assert "arm_not_allowed_here" in s.ask
+    s = layer(valves=((9.0, 9.0),))                                                        # flying on: no reason to ask
+    for i in range(60):
+        run(s, 0.0, arm=ARM_FOLDED, valve_at=0.6 - 0.2 * i, seconds=0.5, t0=0.5 * i, cmd=out)
+    assert not s.ask
+
+
 def test_the_numbers_live_in_the_safety_file_and_cannot_be_switched_off_by_mistake():
-    assert L.arm == {"press_n": 8.0, "press_s": 0.3, "press_max_n": 20.0, "valve_near_m": 0.75, "back_off_mps": 0.12, "tries": 3}
+    assert L.arm == {"press_n": 8.0, "press_s": 0.3, "press_max_n": 20.0, "valve_near_m": 0.75, "back_off_mps": 0.12, "tries": 3, "in_vain_s": 20.0}
 
 
 def test_without_the_flag_nothing_changes(monkeypatch):
@@ -121,7 +145,9 @@ def test_the_record_shows_what_the_rule_did(monkeypatch):
 
 
 def test_a_model_that_puts_the_arm_out_too_early_gets_it_in_again(monkeypatch):
+    """1.5 m before the valve the hand would work 0.93 m from it: not allowed. (1.3 m: 0.73 m, which the rule allows since the repair of 2026-12-31. Then only the rule against pressing helps.)"""
     use(monkeypatch, "arm_rules")
+    monkeypatch.setattr(Grabber, "stop", 1.5)
     g, rec, p = fly(world("x", [VALVE], instruction="close valve 1"), Grabber(), limit=40)
     fold = [math.dist(s["arm"][0], s["arm"][-1]) for s in rec["samples"]]
     assert not g["rules"] and sum(x > fold[0] + 0.12 for x in fold) < 0.3 * len(fold)

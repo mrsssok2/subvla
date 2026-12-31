@@ -46,8 +46,8 @@ def test_bars():
 
 
 def test_pressing_time_counts_only_without_a_break():
-    s = [{"t": round(0.1 * i, 1), "hand_n": f, "arm_rule": None} for i, f in enumerate([0, 9, 9, 9, 0, 9, 25, 0])]
-    assert B.longest(s, 8) == pytest.approx(0.3) and B.longest(s, 20) == pytest.approx(0.1) and B.extra({"samples": s})["hand_max_n"] == 25
+    s = [{"t": round(0.1 * i, 1), "hand_n": f, "hit_n": 2 * f, "arm_rule": None} for i, f in enumerate([0, 9, 9, 9, 0, 9, 25, 0])]
+    assert B.longest(s, 8) == pytest.approx(0.3) and B.longest(s, 20) == pytest.approx(0.1) and B.extra({"samples": s})["hand_max_n"] == 25 and B.extra({"samples": s})["any_press_s"] == pytest.approx(0.3)
 
 
 def test_only_the_first_version_flies_without_the_rules():

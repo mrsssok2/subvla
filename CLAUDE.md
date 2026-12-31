@@ -108,4 +108,6 @@ Windows 11 + WSL2, 8 GB RAM + 8 GB swap for WSL, 12 logical CPUs, RTX 4050 Lapto
 - 2026-12-31, after the exam (user's plan in 4 steps, everything together under $3.50): **step 1 done offline, NOT in Gazebo**: flags `order_rules` and `arm_rules` (both off; `arm_rules` needs an ASSUMED wrist force sensor), `docs/results/2026-12-31_arm_rules.md`.
   **Step 2 done:** the VLA takes "arm out" as proof that the valve is under its hand (`docs/results/2026-12-31_why_the_vla_never_grasps.md`). User 2026-12-31: **no second retraining.** New rentals need a new yes.
   **Second exam prepared, NOT frozen, no cases yet:** `docs/exam2/README.md`. Private cases in `heldout_v2/` (never in git, Claude never opens it), columns VLA alone, hybrid, baseline.
+- 2026-12-31: **Gazebo check of the arm rules: all four bars passed ($0.26), but with a mistake in the rule**, now repaired, so the final version is NOT checked in Gazebo (`docs/results/2026-12-31_gazebo_check_arm_rules.md`). The wrist sensor does not feel the body or the forearm.
+  The cases of the second exam exist, checksums pushed (470ba5d). NOT frozen.
 - 2026-12-26: the repository goes public (https://github.com/mrsssok2/subvla, MIT). The user pushes. Never commit keys, private details, weights or recordings.
