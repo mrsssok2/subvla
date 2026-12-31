@@ -54,8 +54,8 @@ flowchart TD
 - Two fixes for the valves were tested on fresh cases and did **not** help: 0 of 20 valves turned before and after, baseline 12 of 20. They stay off.
 - One retraining with 468 correction examples did **not** help either: 0 of 20 valves in the first check ([results](docs/results/2026-12-31_retraining_first_check.md)).
 - **Hybrid demo, not exam-tested:** the VLA flies there, a script turns the valve: 12 of 20 valves on old practice cases, the script alone 16 of 20 ([results](docs/results/2026-12-31_hybrid_quick_check.md)).
-- The held-out exam has **not** been run. All numbers so far are development numbers, one run each.
-- When it runs, it will **not be a blind exam**: its cases have been public in this repository since 2026-12-26.
+- **Held-out exam (2026-12-31, 3 runs): FAILED.** Missions done: VLA 25 %, scripted baseline 61 %. Near-blind: 56 % and 100 %. Valves turned: 0 of 75 and 43 of 75. The danger checker passed all its bars (51 of 51 dangers caught). **Not a blind exam:** its cases had been public in this repository since 2026-12-26. [Full report](docs/results/2026-12-31_held_out_exam.md).
+- The table below shows older development numbers, one run each.
 
 | Development cases, seed 1, Gazebo | VLA (camera + sonar) | Scripted baseline |
 |---|---|---|

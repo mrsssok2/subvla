@@ -1,11 +1,13 @@
-# Status for you (2026-12-31): the hybrid demo works, nothing is rented
-**Hybrid demo (not exam-tested): the VLA flies there, a script turns the valve.** Valves turned on the 20 old cases: 12 with hand-over at 1.6 m, 10 at 1.0 m with fix 1, 8 at 1.0 m, baseline 16. Real cost $0.41, credit $5.38.
-At 1.0 m the VLA hit something with over 20 N in 4 flights; at 1.6 m there was none. Details: `docs/results/2026-12-31_hybrid_quick_check.md`.
+# Status for you (2026-12-31): the exam is done, the VLA failed it
+| 3 runs, not blind | VLA alone | Baseline |
+|---|---|---|
+| Missions done | 18 of 72 (25 %) | 44 of 72 (61 %) |
+| Near-blind done, camera + sonar | 27 of 48 (56 %) | 48 of 48 |
+| Valves turned | 0 of 75 | 43 of 75 |
+| Flights with a broken safety rule | 9 of 282 | 3 of 150 |
 
-**Retraining:** failed, 0 of 20 valves (`docs/results/2026-12-31_retraining_first_check.md`). The old models stay.
+The danger checker passed all three of its bars. Real cost $1.09, credit $4.29. Box deleted, nothing is running. Full report with every failure: `docs/results/2026-12-31_held_out_exam.md`.
 
-**Questions for you**
-1. Keep 1.6 m as the demo's distance? (yes/no; recommended: yes)
-2. Prepare the exam with the VLA alone (free), and ask you again before renting? (yes/no)
+**The exam is used up.** Nothing may be improved and then tested on the same cases as if it were an exam.
 
-Not started, waiting for you: a full development check of the hybrid, the exam, any new rental.
+**Question for you:** push the result? (`git push`)
