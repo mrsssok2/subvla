@@ -23,7 +23,7 @@ import compare as C  # noqa: E402
 from subvla_core import exam  # noqa: E402
 
 V, sha = C.V, C.sha
-C.APPROVED_USD = 2.00               # user, 2026-12-31: machine 160124, or 136748 as backup, at most $2.00 in total. None: nothing can be rented
+C.APPROVED_USD = None               # the approved exam (2026-12-31, at most $2.00) is done: about $1.09. A new one needs a new yes. None: nothing can be rented
 E = exam.places(ROOT)
 C.LABEL = V.LABEL = "subvla-exam2"
 C.OUT, C.UP = ROOT / "results/exam2_box", ROOT / "results/exam2_box/upload"
