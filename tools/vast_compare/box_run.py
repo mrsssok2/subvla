@@ -30,6 +30,7 @@ SMOKE = (("mission_v1", "both", 0), ("blind_v1", "both", 0), ("mission_v1", "bot
 class BoxBackend:
     """gazebo_backend.GazeboBackend without Docker."""
     name = "gazebo on a rented box"
+    worker, more_env = "subvla_core.worker", {}                                 # tools/last_check flies some cases with its own wrapper around the worker
 
     def __init__(self, raw, heard, sim="gazebo", server=None):
         self.raw, self.heard, self.sim, self.real = Path(raw), heard, sim, sim == "gazebo"
@@ -44,10 +45,10 @@ class BoxBackend:
         if job["controller"] == "vla" and job["suite"] != "danger_v1":
             self.start_server()
         path = self.out / f"{uuid.uuid4().hex}.json"
-        env = {**os.environ, "SUBVLA_SIM": self.sim, "SUBVLA_VLA_SOCKET": str(self.out / "vla.sock"), "GZ_IP": "127.0.0.1", "OMP_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+        env = {**os.environ, "SUBVLA_SIM": self.sim, "SUBVLA_VLA_SOCKET": str(self.out / "vla.sock"), "GZ_IP": "127.0.0.1", "OMP_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1", **self.more_env}
         env.pop("DISPLAY", None)
         source = "source /opt/ros/jazzy/setup.bash && " if self.real else ""
-        done = subprocess.run(["timeout", "-k", "5", str(WALL_LIMIT_S), "bash", "-c", f"{source}exec '{'python3' if self.real else sys.executable}' -m subvla_core.worker '{path}'"],
+        done = subprocess.run(["timeout", "-k", "5", str(WALL_LIMIT_S), "bash", "-c", f"{source}exec '{'python3' if self.real else sys.executable}' -m {self.worker} '{path}'"],
                               input=json.dumps(given), capture_output=True, text=True, cwd=ROOT, env=env)
         self.raw.mkdir(parents=True, exist_ok=True)
         name = job["key"].replace("/", "_")

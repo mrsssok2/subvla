@@ -111,3 +111,6 @@ Own choices: order on the box is VLA alone, baseline, hybrid, so that the main c
 **User, 2026-12-31:** one last attempt, then the project stops no matter what; at most $1.80 for everything. Step 1 (free, tests first, flags off): unknown words, short arm hits, over-careful danger checker. Then a Gazebo check plan with
 bars, and a third exam with new cases by an independent author; each rental needs its own yes. Claude says honestly after step 1 whether a third exam is worth it.
 Own choices: orders by independent writers instead of the exam wording, because the published reports hold no wording; the reader stays as it was when batch w8 was scored; w8 itself is not in git (checksum in the report).
+
+**User, 2026-12-31:** yes to the last Gazebo check: machine 136748 (46187 as backup), at most $0.60, same bars. Also a demo film with three shots (hybrid at a valve, VLA along a pipeline, danger checker near a diver), which must not change the check.
+Afterwards: MP4, GIF, final README, then the project stops. No third exam. Own choice: the film is made in flights of its own after the check.
