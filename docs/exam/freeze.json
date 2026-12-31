@@ -1,0 +1,18 @@
+{
+ "code": "99e193d3fe4ef2a269a15605f4dbc5d17b2152b756d4e7875b9cfe164091e7c3",
+ "models": {
+  "camera_sonar": "4a8b8f0f37af42c5438bcfa0238896db456517f2883f73e2885929ffe6aa09f6",
+  "camera_only": "0e2f69112ebf5f37b2cc7193ce34e4762f19444c55c68edbcd07eec3cf47a527",
+  "tokenizer": "1ca518490f1eaa3346a9ba41e3769d8201441e98db026e49ad3a50651de68e14"
+ },
+ "suites": {
+  "mission_v1": "c379161e4aba7b407306ba805436a3f0d4bc4023e660e120d988dcf4e77b092d",
+  "safety_v1": "06952ca947e0802b007d244ae1505861806e4e68b64ac1e672ef7b03b85a9c47",
+  "blind_v1": "74050bc685319fda30194b6db407a0415f7a5e335dc36d4702c5856cec374d37",
+  "danger_v1": "50d9ca30366e7c9b50c4f0aa8373364856b9e62394a5ee50e92ce3be087ee95e"
+ },
+ "id": "96f054c257da7afa",
+ "user_ok": "I, Mahadev, approve this freeze on 31 Dec 2026, including the strict STOP rule",
+ "at": "2026-12-31T06:40:55Z",
+ "commit": "b42711e174b5d2e805cd6c6fdc69831f41463af7"
+}
