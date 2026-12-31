@@ -5,7 +5,8 @@
 - **Real cost: $1.57** of the $3.60. Your credit is $5.82.
 - As you said, nothing more was trained. Model and results are home, the checksum is right, the box is deleted, nothing is running.
 
-**Why, in short:** the robot now stops about 2 m before the valve and waits until the time is up. Probably I took away its only signal for "go now" (it is likely, not proven). Details:
+**Why, in short:** the robot now stops about 2 m before the valve and waits until the time is up. My first explanation (I took away its signal for "go now") was
+tested on the laptop and is wrong. The real cause is not known. Details:
 `docs/results/2026-12-31_retraining_first_check.md`.
 
 **Good news:** answers take 131 ms on that box, under the 200 ms limit in every case.

@@ -19,9 +19,17 @@ As agreed, the camera-only model was not trained. The old models stay in `config
 ## What went wrong
 **Measured:** in 17 of 20 attempts the arm never came out. The robot hovered about 2 m before the valve (median 2.2 m at the end; before the retraining it was 1.0 to 1.6 m in most near-blind cases) until the time was up. The jaw tips
 came no nearer than 0.66 m. In the 3 attempts with the arm out in the wrong place it did fold it again, as the corrections show, but it did not fly on.
-**Likely, NOT proven:** the robot has no way to know when to leave the look-out point. The teacher waits there up to 4 s and then flies on; the only input that tells the time is "seconds without moving". I made that value random in half of
-the training samples, because the old model relied on it too much. That probably took away the only signal for "go now". This was my design choice, and it may have made things worse. The corrections did not balance it, because
-they begin close to the valve and hardly ever at the look-out point.
+**My first explanation was WRONG (tested on 2026-12-31, offline, on the laptop's processor).** I had written that the random "seconds without moving" probably took away the model's signal for "go now". Test: 8 recorded moments at
+the look-out point, just before the teacher flies on (validation examples, never trained on), 2 plans each; only that one input changed. Plans that fly on:
+
+| "Seconds without moving" | 0 | 1 | 2 | 3 | 4.5 |
+|---|---|---|---|---|---|
+| Old model | 7 of 16 | 14 of 16 | 14 of 16 | 11 of 16 | 1 of 16 |
+| Retrained model | 8 of 16 | 13 of 16 | 14 of 16 | 14 of 16 | 9 of 16 |
+
+So the retrained model leaves the look-out point at least as readily as the old one, and depends less on this input, as intended. **The cause of the failure is NOT known.** What is known: on recorded moments both models
+do the right thing, in flight they do not. In flight they come into situations that the recordings do not hold (for example hovering at 2.2 m instead of 1.6 m), and correct examples of the teacher have not been enough twice.
+Source: `results/retrain/analysis/still.py`, `still.out`.
 
 ## Answer time
 131 ms (95 %) in every case on this box, under the 200 ms limit. Of this, 112 ms are needed even for a single plan; preparing the input takes 0.3 ms.
