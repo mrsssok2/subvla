@@ -86,8 +86,9 @@ def laptop():
 def test_nothing_is_rented_without_the_yes(laptop, monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(laptop.V, "vast", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(laptop.C, "APPROVED_USD", None)
     monkeypatch.setattr(sys, "argv", ["rules.py", "check", "--max-usd", "0.5"])
-    assert laptop.C.APPROVED_USD is None and laptop.main() == 1 and not calls and "not said yes" in capsys.readouterr().out
+    assert laptop.main() == 1 and not calls and "not said yes" in capsys.readouterr().out
 
 
 def test_the_job(laptop):

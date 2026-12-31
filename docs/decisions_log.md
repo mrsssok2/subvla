@@ -101,3 +101,5 @@ The old exam is used up. Fixes are general and are not matched to its cases; Cla
 
 **User, 2026-12-31:** the second retraining is skipped (step 3). The new exam may be prepared (free). Still open: the Gazebo check of the fixes and every rental need their own yes to a price.
 Own choices: order on the box is VLA alone, baseline, hybrid, so that the main comparison is complete first if the money runs out; the first exam's files, ledger and results are not touched.
+
+**User, 2026-12-31:** yes to the four bars of `docs/exam2/gazebo_check.md` and to renting machine 59068 (or 160124) for the Gazebo check, at most $0.60. The cases of the second exam exist, their checksums are pushed (470ba5d).
