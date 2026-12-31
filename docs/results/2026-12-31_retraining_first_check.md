@@ -35,7 +35,7 @@ Source: `results/retrain/analysis/still.py`, `still.out`.
 131 ms (95 %) in every case on this box, under the 200 ms limit. Of this, 112 ms are needed even for a single plan; preparing the input takes 0.3 ms.
 
 ## Cost
-**$1.567** (credit $7.388 to $5.820, read after deleting; limit $3.60). About 3.3 hours rented. Model home, checksum right, box deleted.
+**$1.60** (credit $7.388 to $5.79, read the next day; $1.567 right after deleting; limit $3.60). About 3.3 hours rented. Model home, checksum right, box deleted.
 
 ## Correction
 `docs/retrain/first_check.md` names the leak cases "10 to 14". That was my mistake: the leak cases that can succeed are 08 to 12, and those 20 were run. It does not touch the bar, which is about the valves only.
