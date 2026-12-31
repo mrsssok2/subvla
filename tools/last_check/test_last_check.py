@@ -110,6 +110,18 @@ def test_rehearsal_of_the_check(tmp_path, monkeypatch):
     assert rows[0]["started"] == [["follow_pipeline", "B"]] and all(r["as_read"] for r in rows)
 
 
+def test_the_real_model_server_is_not_passed_on_as_arguments(tmp_path, monkeypatch):
+    """On the box the first start ended here: arguments that begin with -- cannot follow --server."""
+    seen = []
+    monkeypatch.setattr(B.H, "main", lambda: seen.append(sys.argv[1:]) or 0)
+    for k in ("VARIANTS", "summary", "extra"):
+        monkeypatch.setattr(B.H, k, getattr(B.H, k))
+    for k in ("danger", "orders", "film"):
+        monkeypatch.setattr(B.Work, k, lambda self, only=None: 0)
+    monkeypatch.setattr(sys, "argv", ["box_last.py", "--until", str(1e12), "--out", str(tmp_path), "--signal", str(tmp_path), "--sim", "toy"])
+    assert B.main() == 0 and "--server" not in seen[0] and "--until" in seen[0]
+
+
 def test_a_failing_film_does_not_change_the_check(tmp_path, monkeypatch):
     def broken(self, only=None):
         raise RuntimeError("no camera")

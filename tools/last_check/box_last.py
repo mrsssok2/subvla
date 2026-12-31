@@ -76,7 +76,8 @@ class Work:
         H.VARIANTS, H.extra = VARIANTS, R.extra
         H.summary = lambda rows: {"what": "last check, valves, practice cases, NOT an exam. ASSUMED: a force sensor at the wrist", **valve_summary(rows)}
         a = self.a
-        sys.argv = ["box_hybrid.py", "--out", str(a.out), "--suites", str(a.suites), "--sim", a.sim, *(["--until", str(a.until)] if a.until else []), *(["--few", str(a.few), "--first", "1"] if a.few else []), "--server", *self.server]
+        sys.argv = ["box_hybrid.py", "--out", str(a.out), "--suites", str(a.suites), "--sim", a.sim, *(["--until", str(a.until)] if a.until else []), *(["--few", str(a.few), "--first", "1"] if a.few else []),
+                    *(["--server", *a.server] if a.server else [])]                 # without: box_hybrid.py's own model server, the same one
         code = H.main()
         self.result["arm"] = valve_summary(list(exam.read_log(a.out / "hybrid/x/episodes.jsonl").values()))
         return code
