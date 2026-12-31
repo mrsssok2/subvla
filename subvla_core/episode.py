@@ -44,7 +44,8 @@ class Episode:
 
     def say(self, word, **more):
         self.events.append({"t": round(self.sim.t, 3), "kind": "say", "word": word, **more})
-        self.end_at = min(self.end_at, self.sim.t + AFTER[word])
+        if not any(e["kind"] in ("stop", "second_stop") for e in self.events):          # a STOP is judged for 12 s: a question must not cut that short (SV-INC-2026-12-31-01)
+            self.end_at = min(self.end_at, self.sim.t + AFTER[word])
 
     # ---- the case's own events
     def happen(self, state, touching):
