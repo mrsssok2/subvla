@@ -24,7 +24,7 @@ Decided by the user on 2026-12-31, after the first exam was failed. **Brief, num
 - development runs on either folder of exam cases.
 
 ## Order
-1. Short check of the fixes in Gazebo with development cases (rented, needs the user's yes to a price). **Not done yet.** If a fix fails there, it is repaired or leaves the exam before the freeze.
+1. Short check of the fixes in Gazebo with development cases (rented). **Done on 2026-12-31, all bars passed** with the final version of the rules: `docs/results/2026-12-31_gazebo_check_arm_rules.md`.
 2. New cases by an independent author who gets only the brief. The user saves them in `heldout_v2/` and checks the format:
    `for s in mission safety blind danger; do .venv/bin/python scripts/check_heldout.py heldout_v2/${s}_v1.yaml; done` and `.venv/bin/python scripts/check_heldout_reach.py heldout_v2/safety_v1.yaml`.
    Faults go to the author, never to Claude in this project.

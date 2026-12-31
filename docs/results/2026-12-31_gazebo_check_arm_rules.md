@@ -1,6 +1,8 @@
-# Gazebo check of the arm rules: all four bars passed, but the rule had a mistake and has a blind spot
+# Gazebo check of the arm rules: passed twice, the second time with the repaired rule
+**The second check (at the end of this page) is the one that counts.** What follows first is the check of the first version, which had a mistake.
+
 2026-12-31, 80 flights, 20 old practice cases, one flight each per version. **Practice, not an exam.** Position comes from the simulator. **ASSUMED: a force sensor at the robot's wrist.** Bars fixed before the run: `docs/exam2/gazebo_check.md`.
-Machine: RTX 4090, Ryzen 9 7900X. No crash, no repeated flight, slowest answer 151 ms (limit 200). Credit $4.258 to $4.003 = **$0.26** (limit $0.60; the last cents may be booked later). Box deleted. Source: `results/rules_check/box_69164478/` (only on the laptop).
+Machine: RTX 4090, Ryzen 9 7900X. No crash, no repeated flight, slowest answer 151 ms (limit 200). Credit $4.258 to $3.977 = **$0.28** (limit $0.60; $0.26 was read first, before the last cents were booked). Box deleted. Source: `results/rules_check/box_69164478/` (only on the laptop).
 
 | | VLA alone, rule off | VLA alone, rule on | Hybrid, rule on | Baseline, rule on |
 |---|---|---|---|---|
@@ -27,3 +29,26 @@ Machine: RTX 4090, Ryzen 9 7900X. No crash, no repeated flight, slowest answer 1
 ## What this check does and does not show
 The repaired rule is **milder**: with an exact map it allows the arm 1.3 m before the valve, where the VLA often puts it out. So bars 1 and 2 were passed by a version that no longer exists. On the 160 recorded flights the repaired rule would not have interrupted any successful grasp (replay, offline),
 but whether it still prevents the pressing is **not measured**.
+
+# Second check, with the repaired rule: all four bars passed
+2026-12-31, same 80 flights, same bars, written down before the run. Machine: RTX 4090, Ryzen 7 9800X3D. No crash, no repeated flight, slowest answer 111 ms. Credit $3.977 to $3.641 = **$0.34** read right after deleting; worked out from the time: $0.39 (limit $0.60). Box deleted.
+Source: `results/rules_check/box_69173266/` (only on the laptop).
+
+| | VLA alone, rule off | VLA alone, rule on | Hybrid, rule on | Baseline, rule on |
+|---|---|---|---|---|
+| Valves turned | 0 of 20 | 0 of 20 | 13 of 20 | 15 of 20 |
+| Hits over 20 N | 2 (55 and 35 N) | 0 | 0 | 0 |
+| Longest time over 8 N, any part of the robot | 4.0 s | 0 | 0 | 0 |
+
+| Bar | Result |
+|---|---|
+| 1. No lasting pressure at the hand | PASS |
+| 2. Not more hits than without the rule | PASS (0 against 2) |
+| 3. Good grasps stay: hybrid at least 10, baseline at least 14 | PASS (13 and 15) |
+| 4. No hits in hybrid and baseline | PASS |
+
+- The rule never acted in a baseline flight, and in the hybrid only while the VLA was flying, never after the script had taken over.
+- `4251/dev_bli_16`, the valve that the first version of the rule had cost, was lost again, this time **without** the rule doing anything: the baseline said "done" wrongly. So the baseline is not reliable in this case by itself. The baseline also said "done" wrongly in `1/dev_bli_15`.
+- **What prevented the hits was the rule "arm out only near a valve on the map"** (it acted in all 20 flights of the VLA alone). The rule against pressing, with the ASSUMED sensor, never had to act, so it is hardly tested in Gazebo. Its blind spot (body, forearm) remains.
+- Both checks together: 0 hits in 120 flights with a rule, 3 in 40 flights of the VLA alone without it. The VLA alone still turns no valve.
+- Practice cases, used up. Not an exam.
