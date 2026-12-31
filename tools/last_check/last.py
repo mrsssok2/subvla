@@ -16,7 +16,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools/hybrid"), str(ROOT / "tools/vast_co
 import hybrid as Hy  # noqa: E402
 
 C, V = Hy.C, Hy.V
-C.APPROVED_USD = 0.60               # user, 2026-12-31: machine 136748 (46187 as backup), the check only, at most $0.60. After this check the project stops
+C.APPROVED_USD = None               # the approved check (2026-12-31, at most $0.60) is done: $0.30. The project has stopped. None: nothing can be rented
 C.LABEL = V.LABEL = "subvla-last"
 C.OUT, C.UP = ROOT / "results/last_check", ROOT / "results/last_check/upload"
 HYBRID_JOB, HYBRID_PACK = C.job, Hy.pack

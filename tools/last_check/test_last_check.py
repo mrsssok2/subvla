@@ -76,14 +76,15 @@ def test_film_cameras_only_add_to_the_world(case):
             assert abs(d @ r) / (d @ f) < math.tan(flight.FOV / 2) and abs(d @ u) / (d @ f) < math.tan(flight.FOV / 2) * flight.H / flight.W, (case["id"], p["name"], q)
 
 
-def test_the_chase_camera_is_calm_and_near():
-    c, dt = flight.Chase((0, 0, -8), 0.0), 0.02
+@pytest.mark.parametrize("view", list(flight.VIEWS))
+def test_the_chase_camera_is_calm_and_near(view):
+    c, dt = flight.Chase((0, 0, -8), 0.0, view), 0.02
     last = None
     for i in range(500):
         pos = np.array([0.3 * i * dt, 0, -8])
         eye, (pitch, _) = c.step(dt, pos, math.radians(90 if i > 200 else 0))
-        assert 1.5 < np.linalg.norm(eye - pos) < 3.6 and pitch > 0
-        assert last is None or np.linalg.norm(eye - last) < 0.05
+        assert 1.5 < np.linalg.norm(eye - pos) < 5 and pitch > 0
+        assert last is None or np.linalg.norm(eye - last) < 0.07
         last = eye
 
 
@@ -158,7 +159,10 @@ def test_never_more_than_approved(laptop, monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(laptop.V, "vast", lambda *a, **k: calls.append(a))
     monkeypatch.setattr(sys, "argv", ["last.py", "check", "--max-usd", "0.61"])
-    assert laptop.main() == 1 and not calls and "does not fit" in capsys.readouterr().out
+    monkeypatch.setattr(laptop.C, "APPROVED_USD", 0.60)
+    assert laptop.main() == 1 and "does not fit" in capsys.readouterr().out
+    monkeypatch.setattr(laptop.C, "APPROVED_USD", None)
+    assert laptop.main() == 1 and not calls
 
 
 def test_the_job(laptop):

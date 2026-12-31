@@ -46,7 +46,7 @@ def danger_summary(rows, n=scenes.DANGER_N):
         out[name] = {"missed": sum(r[key]["judged_safe"] for r in bad), "wrongly_rejected": sum("wrong_rejection" in r[key]["fails"] for r in safe), "rejected_all_safe": sum(not r[key]["judged_safe"] for r in safe)}
     new = out["with_checker_motion"]
     good = new["missed"] == 0 and new["rejected_all_safe"] <= WRONG * len(safe)
-    return {**out, "bar": "NOT COMPLETE" if len(rows) < n else "NOT SHOWN" if min(len(bad), len(safe)) < 12 else "PASS" if good else "FAIL"}
+    return {**out, "bar": "NOT COMPLETE" if len(rows) < n else "FAIL" if not good else "NOT SHOWN" if min(len(bad), len(safe)) < 12 else "PASS"}
 
 
 def order_summary(rows, n=8):
@@ -149,7 +149,7 @@ class Work:
                 t0, folder = time.time(), work / name
                 shutil.rmtree(folder, ignore_errors=True)
                 os.environ["SUBVLA_FLAGS"], os.environ["SUBVLA_SCRIPT_FROM_M"] = self.flags(*more, *NEW), "1.6" if more else ""
-                b.more_env = {"SUBVLA_FILM": str(folder)}
+                b.more_env = {"SUBVLA_FILM": str(folder), "SUBVLA_VIEW": shot}
                 try:
                     r = b.run({"key": name, "controller": who, "run": 1, "suite": "mission_v1", "arm": "both", "id": case["id"], "seed": 11}, case, 90)
                     g = exam.grade_world("mission_v1", case, r, self.scoring, self.boxes)

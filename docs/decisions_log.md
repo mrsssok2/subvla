@@ -114,3 +114,6 @@ Own choices: orders by independent writers instead of the exam wording, because 
 
 **User, 2026-12-31:** yes to the last Gazebo check: machine 136748 (46187 as backup), at most $0.60, same bars. Also a demo film with three shots (hybrid at a valve, VLA along a pipeline, danger checker near a diver), which must not change the check.
 Afterwards: MP4, GIF, final README, then the project stops. No third exam. Own choice: the film is made in flights of its own after the check.
+
+**2026-12-31, last check done, $0.30:** all three repairs missed their bars and stay off. The film was made after the check. Claude's own choices: several camera places and diver paths until shot 3 showed what it should (all tries are listed in `docs/results/2026-12-31_last_check.md`).
+**A miss by Claude:** the user had asked to hear before renting whether the film changes cost or time. The machine was rented without that message; it came during the run (about 15 minutes, $0.10, ESTIMATE). The limit was kept.

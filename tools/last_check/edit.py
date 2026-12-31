@@ -51,10 +51,10 @@ def status(shot, tick, ticks, i):
         return [("Now: VLA flies", mid, GREEN), (f"Speed: {np.linalg.norm(tick['vel']):.2f} m/s", mid, WHITE)]
     new = tick["rejected"] > ticks[max(0, i - 12)]["rejected"]
     word = ("Robot stopped, asks for help", YELLOW) if tick["asked"] else ("UNSAFE PLAN BLOCKED", RED) if new else ("Now: VLA flies", GREEN)
-    return [(word[0], mid, word[1]), (f"Unsafe plans rejected: {tick['rejected']}", mid, WHITE), (f"Distance to the diver: {tick['diver_m']:.1f} m", mid, WHITE)]
+    return [(word[0], mid, word[1]), (f"Unsafe plans rejected: {tick['rejected']}", mid, WHITE), (f"Distance to the diver (dark ball): {tick['diver_m']:.1f} m", mid, WHITE)]
 
 
-def shot(folder, name, start=0.0, end=None):
+def shot(folder, name, start=0.0, end=None, later=None):
     log = json.loads((folder / "log.json").read_text())
     ticks, own = log["ticks"], list(frames(folder / "robot.mp4", 256, 192))
     n = min(log["frames"].values())
@@ -67,11 +67,13 @@ def shot(folder, name, start=0.0, end=None):
             continue
         t = i / FPS
         k = min(range(max(0, int(t / 0.05) - 3), min(len(ticks), int(t / 0.05) + 4)), key=lambda q: abs(ticks[q]["t"] - t), default=len(ticks) - 1)
-        img = Image.fromarray(wide if t - start < WIDE_S * speed else chase).convert("RGBA")
+        img = Image.fromarray(wide if later or t - start < WIDE_S * speed else chase).convert("RGBA")
         over = Image.new("RGBA", img.size)
         d = ImageDraw.Draw(over)
         box(d, (24, 22), [(LABEL[name], big, WHITE), (UNDER, small, (170, 205, 220))])
         box(d, (24, H - 128 if name != "shot3" else H - 160), status(name, ticks[k], ticks, k))
+        if later:
+            box(d, (W - 24, 66), [(f"{later:.0f} s later", mid, YELLOW)], right=True)
         if speed > 1:
             box(d, (W - 24, 22), [(f"{speed:g}x speed", mid, WHITE)], right=True)
         if own:
@@ -82,7 +84,7 @@ def shot(folder, name, start=0.0, end=None):
             d.text((W - 340, H - 291), "Robot's own camera (murky water)", font=ImageFont.truetype(FONT.format(""), 17), fill=WHITE)
         last = Image.alpha_composite(img, over).convert("RGB")
         yield last
-    for _ in range(int(HOLD_S * FPS)):
+    for _ in range(int((HOLD_S if end * FPS > n - 2 * FPS else 0) * FPS)):
         yield last
 
 
@@ -92,12 +94,15 @@ def main():
     mp4 = out / "subvla_demo.mp4"
     p = subprocess.Popen([EXE, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21", "-preset", "medium",
                           "-movflags", "+faststart", str(mp4)], stdin=subprocess.PIPE)
-    n = 0
+    n, before = 0, (None, 0)
     for part in sys.argv[3:]:
         name, _, rest = part.partition("=")                 # shot1=NAME or shot1=NAME:from:to (seconds)
         rest = rest.split(":")
         first = n
-        for img in shot(folder / rest[0], name, *(float(x) for x in rest[1:])):
+        span = [float(x) for x in rest[1:]]
+        gap = span[0] - before[1] if span and before[0] == rest[0] else None          # the same flight again, further on: the jump is written on the screen
+        before = (rest[0], span[1] if len(span) > 1 else 0)
+        for img in shot(folder / rest[0], name, *span, **({"later": gap} if gap else {})):
             p.stdin.write(img.tobytes())
             n += 1
         img.save(out / f"{name}_last.jpg", quality=88)

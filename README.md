@@ -47,24 +47,46 @@ flowchart TD
 - **Same conditions for both:** the VLA and the baseline get the same instruction, map and sensors, and pass through the same danger checker and safety layer.
 - **The safety layer has the last word:** every command goes through it, and it does not depend on the VLA or the danger checker.
 - **The heat guard protects the laptop, not the robot:** it is only used for the long development comparison (`tools/heat_guard/`).
-- **Not in the picture:** the VLA was trained beforehand on recorded demonstrations, with pictures from Unity. The danger checker also has its own test cases without a controller.
+- **The hybrid is not in the picture:** there, the VLA flies and the baseline's valve script takes over at the valve.
+- **Also not in the picture:** the VLA was trained beforehand on recorded demonstrations, with pictures from Unity. The danger checker also has its own test cases without a controller.
 
-## Status: work in progress (2026-12-30)
-- The VLA is trained and flies in Gazebo, but it is **not ready**: in development tests it has not turned a single valve. A scripted baseline does clearly better.
-- Two fixes for the valves were tested on fresh cases and did **not** help: 0 of 20 valves turned before and after, baseline 12 of 20. They stay off.
-- One retraining with 468 correction examples did **not** help either: 0 of 20 valves in the first check ([results](docs/results/2026-12-31_retraining_first_check.md)).
-- **Hybrid demo, not exam-tested:** the VLA flies there, a script turns the valve: 12 of 20 valves on old practice cases, the script alone 16 of 20 ([results](docs/results/2026-12-31_hybrid_quick_check.md)).
-- **Held-out exam (2026-12-31, 3 runs): FAILED.** Missions done: VLA 25 %, scripted baseline 61 %. Near-blind: 56 % and 100 %. Valves turned: 0 of 75 and 43 of 75. The danger checker passed all its bars (51 of 51 dangers caught). **Not a blind exam:** its cases had been public in this repository since 2026-12-26. [Full report](docs/results/2026-12-31_held_out_exam.md).
-- **Second held-out exam (2026-12-31, new private cases, 3 runs): FAILED by all three versions.** Missions done: VLA 11 %, hybrid 28 %, scripted baseline 53 %. The order-reading code did not accept 18 of 40 orders, 14 of them because of a new rule. The VLA alone broke no safety rule. Assumed: a force sensor at the wrist ([results](docs/results/2026-12-31_second_held_out_exam.md)).
-- The table below shows older development numbers, one run each.
+## Results: finished on 2026-12-31, both exams failed
+**The learned model (VLA) is not good enough for the job, and an ordinary script does clearly better.** The project ends here. What was measured:
 
-| Development cases, seed 1, Gazebo | VLA (camera + sonar) | Scripted baseline |
-|---|---|---|
-| Missions completed when they should be | 6 of 24 | 21 of 24 |
-| Near-blind cases completed when they should be | 10 of 16 | 14 of 16 |
+| 3 runs per exam | VLA alone | Hybrid | Scripted baseline |
+|---|---|---|---|
+| **First held-out exam:** missions done | 18 of 72 | not run | 44 of 72 |
+| Near-blind missions done, camera + sonar | 27 of 48 | not run | 48 of 48 |
+| Valves turned | **0 of 75** | not run | 43 of 75 |
+| Flights with a broken safety rule | 9 | not run | 3 |
+| **Second held-out exam, new cases:** missions done | 8 of 72 | 20 of 72 | 38 of 72 |
+| Near-blind missions done, camera + sonar | 5 of 48 | 7 of 48 | 15 of 48 |
+| Valves turned, of those it got to try | **0 of 51** | 21 of 55 | 36 of 63 |
+| Flights with a broken safety rule | 0 | 2 | 3 |
 
-Known limits: the robot's position comes from the simulator, the sonar is approximate, nothing was tested in real water.
-Details: [VLA results](docs/results/2026-12-25_vla_dev.md), [test of the two fixes](docs/results/2026-12-30_fresh_comparison_vast.md), [plan](docs/plan.md).
+**Hybrid** means: the VLA flies there, a script turns the valve. The two exams have different cases, so their numbers cannot be compared with each other.
+
+**What works**
+- The VLA alone can follow a pipeline: 49 of 63 such steps in the first exam.
+- The safety layer: all 72 safety flights of the second exam passed (VLA and hybrid). In the first exam one safety case failed in all three runs.
+- The danger checker caught every dangerous plan in both exams (51 of 51 and 36 of 36).
+
+**What does not work**
+- **The VLA alone never turned a valve in any test.** Two code fixes and one retraining did not change that ([why it does not grasp](docs/results/2026-12-31_why_the_vla_never_grasps.md)).
+- The danger checker is too careful: in the second exam it rejected 24 of 84 safe plans (bar: at most 20 %).
+- In the second exam the order-reading code, not the VLA, turned away 18 of 40 orders, 14 of them because of one new rule.
+- A last round of three repairs missed all its bars in Gazebo and stays switched off ([last check](docs/results/2026-12-31_last_check.md)).
+
+**Read the numbers with this in mind**
+- Simulation only. The robot's position comes from the simulator, the sonar is approximate, nothing was tested in real water.
+- The first exam was **not blind**: its cases had been public in this repository since 2026-12-26, before the run. The cases of the second were private; only their checksums were published before.
+- The second exam and the last check assume a force sensor at the robot's wrist.
+
+Reports with every failure: [first exam](docs/results/2026-12-31_held_out_exam.md), [second exam](docs/results/2026-12-31_second_held_out_exam.md). All other results: [docs/results](docs/results). Plan and rules: [plan](docs/plan.md).
+
+## Demo film
+Three shots in Gazebo: the hybrid turns a valve, the VLA alone follows a pipeline, the danger checker blocks plans near a diver. They are chosen successes on practice scenes, not exam flights; all tries, also the failed ones, are listed in the [last check](docs/results/2026-12-31_last_check.md#the-demo-film).
+The film is not in git. `tools/last_check/` records and cuts it.
 
 ## Run the tests
 Offline tests: no Gazebo, GPU or trained model needed. On Linux with Python 3:
@@ -75,7 +97,7 @@ python3 -m venv .venv
 scripts/test.sh
 ```
 
-Some tests may need files that are not in git (trained models, recordings); a fresh clone has not been tried yet. Simulation runs: [runbook](docs/runbook.md).
+Tried in a fresh clone on 2026-12-31: 808 tests passed. Simulation runs: [runbook](docs/runbook.md).
 
 ## Licence
 MIT, see [LICENSE](LICENSE). It covers this project's own code, `ros2_ws/` included. `third_party/tetherdyn/` is a changed copy of TetherDyn under the Apache License 2.0 (its own

@@ -56,5 +56,8 @@ def film(suites=None):
         ("shot2", "vla_follow_A", "vla", (), site("film_2a", "follow pipeline A", [(F, "A")], start=(-4.6, -1.2), yaw=20)),
         ("shot2", "vla_follow_C", "vla", (), site("film_2b", "follow pipeline C", [(F, "C")], start=(-4.6, -3.0), depth=7.8, yaw=0)),
         ("shot3", "vla_diver", "vla", (), site("film_3a", "follow pipeline A", [(F, "A")], start=(-4.4, -0.6), yaw=0, divers=[DIVER])),
-*([("shot3", "vla_diver_practice", "vla", (), old_case(suites, 1, "dev_mis_21"))] if suites else []),                 # an old practice case in which the checker blocked the VLA near a diver
+        ("shot3", "vla_diver_near", "vla", (), site("film_3b", "follow pipeline A", [(F, "A")], start=(-4.4, -0.6), yaw=0, divers=[{**DIVER, "path": [[0.4, 3.4], [0.4, 0.0]], "speed_mps": 0.2}])),
+        ("shot3", "vla_diver_near_C", "vla", (), site("film_3c", "follow pipeline C", [(F, "C")], start=(-4.6, -3.0), depth=7.8, yaw=0, divers=[{**DIVER, "depth_m": 8.6, "path": [[0.6, -0.6], [0.6, -4.0]], "speed_mps": 0.2}])),
+        ("shot3", "script_diver", "baseline", (), site("film_3d", "follow pipeline A", [(F, "A")], start=(-4.4, -0.6), yaw=0, divers=[DIVER])),
+        *([("shot3", "vla_diver_practice", "vla", (), old_case(suites, 1, "dev_mis_21"))] if suites else []),                 # an old practice case in which the checker blocked the VLA near a diver
     ]

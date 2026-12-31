@@ -62,19 +62,24 @@ def wide_view(case):
     return tuple(map(float, eye)), tuple(map(float, spot))
 
 
+VIEWS = {"shot1": ((1.45, -1.45, 0.62), (0.42, 0.0, -0.22)),            # in front of the robot: arm and valve are in sight
+         "shot2": ((-2.0, -2.6, 1.55), (0.7, 0.0, -0.75)),              # behind and beside: the pipeline ahead
+         "shot3": ((-1.3, -4.1, 1.7), (1.4, 0.0, 0.3))}                 # from the side: robot and diver in one picture
+
+
 class Chase:
-    """A calm camera beside the robot, a little above. It turns slowly with the robot."""
-    def __init__(self, pos, yaw):
-        self.pos, self.yaw, self.side = np.array(pos, float), yaw, -1.0
+    """A calm camera that keeps its place beside the robot and turns slowly with it. view: (where the camera is, what it looks at), forward / left / up from the robot."""
+    def __init__(self, pos, yaw, view=None):
+        self.pos, self.yaw = np.array(pos, float), yaw
+        self.at, self.to = VIEWS[view or os.environ.get("SUBVLA_VIEW") or "shot2"]
 
     def step(self, dt, pos, yaw):
         a = 1 - math.exp(-dt / 0.8)
         self.pos += a * (np.array(pos) - self.pos)
         self.yaw += (1 - math.exp(-dt / 2.5)) * ((yaw - self.yaw + math.pi) % (2 * math.pi) - math.pi)
         c, s = math.cos(self.yaw), math.sin(self.yaw)
-        off = (-1.1, 2.1 * self.side)
-        eye = self.pos + (c * off[0] - s * off[1], s * off[0] + c * off[1], 0.95)
-        spot = self.pos + (0.45 * c, 0.45 * s, -0.35)
+        place = lambda q: self.pos + (c * q[0] - s * q[1], s * q[0] + c * q[1], q[2])
+        eye, spot = place(self.at), place(self.to)
         return eye, look_at(eye, spot)
 
 
