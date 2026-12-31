@@ -36,7 +36,7 @@ class PlanGate:
         if c is None or not self.on:
             return c, False
         scene = lambda: self.scene(state, divers, tether_nodes(), current)
-        fresh = hasattr(pilot, "plans_to_check")
+        fresh = hasattr(pilot, "plans_to_check") and not getattr(pilot, "scripted", False)          # hybrid demo: a script is checked like the baseline
         if fresh:
             self._candidates(pilot, state.t, scene)
         elif n % CHECK_EVERY == 0:

@@ -7,3 +7,4 @@ spoken_input: false           # A6: spoken orders are read aloud (Piper) and und
 unity_images: false           # A7: part of the training demos uses camera pictures from Unity. Off: only Gazebo's pictures
 vla_steady_still: false       # Fix 1 (user 2026-12-25): at a valve, small movements no longer reset the VLA's input "seconds without moving". Off: as trained
 vla_arm_gate: false           # Fix 2 (user 2026-12-25), HELP FROM CODE: the VLA's arm stays folded until camera or sonar shows the valve in reach. Off: the VLA alone
+vla_script_valve: false       # HYBRID DEMO (user 2026-12-31), not exam-tested: the VLA flies there, a script turns the valve. Never in the exam (exam.py refuses). Off: the VLA alone

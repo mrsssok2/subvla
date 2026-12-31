@@ -43,3 +43,6 @@ retrain:                        # second named exception (user, 2026-12-30): doc
   still_random: 0.5             # share of training samples with a random "seconds without moving"
   steps: 6000                   # on top of the 9,500, learning rate from the start again
   batch: 64
+
+script_valve:                   # hybrid demo (flag vla_script_valve): the VLA flies there, a script turns the valve
+  from_m: 1.6                   # the script takes over this close to the valve (in sight, or its place on the map). To be chosen after the check with 1.0 and 1.6 (user, 2026-12-31)

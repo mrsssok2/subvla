@@ -82,3 +82,7 @@ Unchanged: the bar of the first check (8 of 20 valves, no broken rule), and Clau
 
 **User, 2026-12-31 (night):** if the first check passes, train the camera-only model within the $3.60; if it fails, train nothing more. Either way: everything home, checksums right, box deleted, summary in
 `docs/status_for_mahadev.md`. No final dev check, no exam, no new rental without the user's yes. The box must not be deleted before the models are home: its own timer can now only stop it, not delete it.
+
+**User, 2026-12-31:** the hybrid is built as a labelled demo behind the flag `vla_script_valve` (off): "the VLA flies there, a script turns the valve". Exam: the VLA alone. One short rental later tests hand-over at 1.0 m, 1.0 m
+with fix 1, and 1.6 m on the 20 old valve cases; price first, then ask. Own choice: the distance counts to the place on the map when the valve is not in sight, because the sensors lose it closer than about 1.3 m (measured
+in the toy simulator); and the baseline flies the same 20 cases for comparison (about 5 minutes more).

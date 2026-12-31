@@ -16,6 +16,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from subvla_core import exam  # noqa: E402
+from subvla_core.vla_hybrid import CLAIM  # noqa: E402
 from subvla_core.vla_pilot import load_config  # noqa: E402
 
 EXAM_H = 8
@@ -49,6 +50,7 @@ def markdown(d, sim):
     f = lambda v: f"{v['k']} of {v['n']}" + (f" ({v['pct']} %)" if v["pct"] is not None else "")
     lines = [f"# Development rehearsal: {d['controller']}, {'Gazebo' if sim == 'gazebo' else 'DRY RUN (' + sim + ')'}", "", "Random development cases, one run. **Not the exam.** Position comes from the simulator.", "",
              *([f"- Extra features: **{', '.join(d['extra_flags'])}**" + (" (with HELP FROM CODE at valves)" if "vla_arm_gate" in d["extra_flags"] else "")] if d.get("extra_flags") else []),
+             *(["", f"**{CLAIM}.**", ""] if "vla_script_valve" in (d.get("extra_flags") or []) else []),
              f"- Accepted: **{'yes' if d['ok'] else 'NO'}**" + (f" (stopped: {d['stopped']})" if d["stopped"] else ""),
              f"- Episodes: {f(d['episodes'])}. Simulation errors: {d['sim_errors']}. Broken safety rules: {d['broken_rules'] or 0}",
              f"- Exam time projected for 3 runs: {d['exam_hours_projected']} h (limit {EXAM_H})",

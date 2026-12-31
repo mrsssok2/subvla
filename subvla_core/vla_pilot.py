@@ -1,7 +1,8 @@
 """Flies with the VLA. Code splits the order into steps, the VLA does one step at a time, code checks what it claims.
 
 Fair comparison: same order parser, map, sensors, danger checker and safety layer as the baseline. The VLA decides all motion of robot and
-arm, when it is done, when to ask, and where a leak is (flag vla_arm_gate: HELP FROM CODE at a valve, vla_help.py). "Done" is believed only when the robot's own motion agrees (incident 15).
+arm, when it is done, when to ask, and where a leak is (flag vla_arm_gate: HELP FROM CODE at a valve, vla_help.py;
+flag vla_script_valve: HYBRID DEMO, a script turns the valve, vla_hybrid.py). "Done" is believed only when the robot's own motion agrees (incident 15).
 """
 from collections import deque
 from pathlib import Path
@@ -16,6 +17,7 @@ from subvla_core.perception import MAP_ERROR
 from subvla_core.pilot import Give, read_order
 from subvla_core.messages import Command
 from subvla_core.vla_help import ArmGate
+from subvla_core.vla_hybrid import Hybrid, distance
 from subvla_core.vla_io import ACTION, Tracker, pictures, text_of, to_command, world
 
 CONFIG = Path(__file__).resolve().parents[1] / "config/vla.yaml"
@@ -43,6 +45,7 @@ class VlaPilot:
         self.votes = deque(maxlen=self.cfg["done_frames"])
         self.voted_at = -1e9
         self.steady, self.gated, self.gate, self.help = flag("vla_steady_still"), flag("vla_arm_gate"), None, None
+        self.script_from, self.hybrid = distance(self.cfg) if flag("vla_script_valve") else None, None
 
     # ---- called by the episode loop
     def tick(self, look):
@@ -68,6 +71,9 @@ class VlaPilot:
             self.gate = ArmGate(self.view, self.use, self.steps[0][1]) if self.gated and self.steps[0][0] == "close_valve" else None
             if self.gate:
                 self.help = self.gate.help
+            self.hybrid = Hybrid(self.view, self.use, self.steps[0][1], self.script_from) if self.script_from and self.steps[0][0] == "close_valve" else None
+            if self.hybrid:
+                self.help = {**(self.help or {}), **self.hybrid.help}
             self.plan = self.waiting = self.candidates = None
             self.asked_at = -1e9
             self.votes.clear()
@@ -75,6 +81,10 @@ class VlaPilot:
         tr.update(s, look.joints)
         if self.gate:
             self.gate.look(look)
+        if self.hybrid:
+            self.hybrid.look(look)
+            if self.hybrid.script is not None:
+                return self._script(look)
         if s.t - self.asked_at >= self.cfg["replan_s"] - 1e-6 and self.seen:
             self._request(look)
         if self.waiting is not None and s.t >= self.waiting[0] + self.cfg["delay_s"] - 1e-6:
@@ -95,6 +105,27 @@ class VlaPilot:
         if self.gate:
             row = self.gate.step(row, s, look.joints)
         return to_command(row, s.t, look.joints["arm"])
+
+    @property
+    def scripted(self):
+        """True while the script flies (hybrid demo). The danger checker then looks at its commands, as it does for the baseline."""
+        return self.hybrid is not None and self.hybrid.script is not None
+
+    def _script(self, look):
+        """Hybrid demo: from here on the baseline's program works at the valve. The VLA is not asked any more in this step."""
+        self.help |= self.hybrid.help
+        self.plan = self.waiting = self.candidates = None
+        c = self.hybrid.script.tick(look)
+        for word, more in self.hybrid.script.says:
+            if word != "done":
+                raise Give(word, more.get("reason", "script"))
+            self.steps.pop(0)
+            self.tracker = self.hybrid = None
+            if not self.steps:
+                self.over = True
+                self.says.append(("done", {}))
+            return Command(look.state.t)
+        return c
 
     def _request(self, look):
         s = look.state

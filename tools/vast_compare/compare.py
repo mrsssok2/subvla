@@ -38,6 +38,7 @@ GB_IN, GB_OUT = 14.0, 0.2           # traffic: image, Gazebo, PyTorch, base mode
 UP, OUT, SEED1 = ROOT / "results/vast_compare/upload", ROOT / "results/vast_compare", ROOT / "results/dev_suites/seed1"
 MODELS = ("camera_sonar_009500", "camera_only_009500")
 IDLE_S = 1800
+RESERVE_S = 6000                    # an upload that would leave less time than this for the work is given up
 MOST_H = 6                          # hours per rental at most, however much the money would pay for
 SPARE_S = 600                       # no new case in the last 10 minutes that the money pays for: they are for copying home and deleting
 OUT_OF_MONEY = 3                    # box_run.py stopped cleanly between two cases
@@ -224,7 +225,7 @@ def finish(box, info, all_here):
     except (V.Stop, subprocess.TimeoutExpired):
         pass
     note(box.ident, info["what"], (time.time() - info["began"]) / 3600 * info["usd_h"] + info["traffic_usd"])
-    if not all_here or (info["what"] == "compare" and info.get("job_exit") not in (0, OUT_OF_MONEY)):
+    if not all_here or (info["what"] != "smoke" and info.get("job_exit") not in (0, OUT_OF_MONEY)):
         print("cases home:", count(box.ident), "| job ended with", info.get("job_exit"))
         print("\n!!! NOT everything is done or home, the box is NOT deleted. Go on with: compare.py resume  (or delete it: compare.py clean) !!!")
         return 1
@@ -297,7 +298,7 @@ def begin(box, info):
     """Timer check, upload, then the job. Leaves enough time for the work (measured: installing takes 3 minutes)."""
     if not timer_works(box):
         raise V.Stop("the self-stop timer of the box is not proven to work")
-    if not upload(box, info["ends"] - (1200 if info["what"] == "smoke" else 6000)):
+    if not upload(box, info["ends"] - (1200 if info["what"] == "smoke" else RESERVE_S)):
         raise V.Stop("the upload does not get through in time")
     text = base64.b64encode(job(info["what"]).encode()).decode()
     if box.do(f"echo {text} | base64 -d > /workspace/job.sh && (setsid nohup bash -c 'bash /workspace/job.sh 2>&1 | tee /workspace/job.out > /proc/1/fd/1' > /dev/null 2>&1 < /dev/null &) ; echo ok", 60) != "ok":
