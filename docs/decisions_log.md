@@ -93,3 +93,8 @@ Own choices: a machine is refused before the exam begins if answers take over 17
 **User, 2026-12-31:** exam frozen as 96f054c257da7afa (commit 45f4cfd). Yes to renting machine 160124 (or 136748) for the exam, at most $2.50, all safety rules, box deleted when everything is home.
 
 **2026-12-31:** the held-out exam was taken (3 runs, VLA alone and baseline) and failed: `docs/results/2026-12-31_held_out_exam.md`. The rule of `docs/plan.md`, section 6, holds: nothing is retrained after the exam to improve this result.
+
+**User, 2026-12-31, after the exam:** plan for general fixes and a NEW exam, everything together under $3.50, no laptop runs, no rental without a yes and a limit. Decisions: (1) the new cases are written by a fresh incognito chat
+that knows only the brief, private until the exam is over; (2) a force sensor at the robot's wrist may be added, **named as an ASSUMPTION in every report**; (3) **named rule change:** the hybrid takes the new exam, with its own
+column and verdict ("the VLA flies there, a script turns the valve"), and can never make the VLA alone pass; (4) steps 1 (general fixes, tests first, flags off) and 2 (why no grasp, offline) may start.
+The old exam is used up. Fixes are general and are not matched to its cases; Claude still does not open `heldout/`.
